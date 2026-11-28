@@ -433,6 +433,11 @@ router.get('/bookings/:id', requireDoctor, async (req, res) => {
   const claim = { by: booking.claimed_by || null, byName: claimer ? claimer.name : null, mine: booking.claimed_by === req.session.doctorId };
   safeBooking.audio_only = await require('../services').bookingIsAudioOnly(booking);
   safeBooking.is_rx = require('../rxServices').isRxService(booking.service_type);
+  // The pharmacy from the directory, with its Healthmail address (staff only).
+  if (booking.pharmacy_id) {
+    const ph = await require('../pharmacies').get(booking.pharmacy_id);
+    if (ph) safeBooking.pharmacy = { name: ph.name, address: require('../pharmacies').fullAddress(ph), healthmail: ph.healthmail || '' };
+  }
   safeBooking.refundable = safeBooking.is_rx && booking.rx_status === 'declined' && !booking.refunded_at
     && Number(booking.amount_cents) > 0 && (booking.status === 'paid' || booking.status === 'completed');
   res.json({ claim, booking: safeBooking, messages, prescriptions, notes, documents, attachments, previousConsultations, patientProfile, patientSummary });
@@ -719,7 +724,7 @@ router.delete('/signature', requireDoctor, async (req, res) => {
 
 // --- Prescriptions ---
 router.post('/bookings/:id/prescriptions', requireDoctor, async (req, res) => {
-  const { medication, dose, frequency, duration, instructions, quantity, pharmacyName } = req.body;
+  const { medication, dose, frequency, duration, instructions, quantity, pharmacyName, pharmacyId } = req.body;
   if (!medication || !dose || !frequency || !duration || !instructions || !quantity) {
     return res.status(400).json({ error: 'All prescription fields are required' });
   }
@@ -727,9 +732,16 @@ router.post('/bookings/:id/prescriptions', requireDoctor, async (req, res) => {
   let booking = await db.get('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
   if (!booking) return res.status(404).json({ error: 'Consultation not found' });
   // Walk-in patients never named a pharmacy when booking, so the doctor can record it here.
-  if (typeof pharmacyName === 'string' && pharmacyName.trim() && pharmacyName.trim() !== booking.pharmacy_name) {
-    await db.run('UPDATE bookings SET pharmacy_name = ? WHERE id = ?', [pharmacyName.trim().slice(0, 255), req.params.id]);
-    booking = { ...booking, pharmacy_name: pharmacyName.trim().slice(0, 255) };
+  if (pharmacyId) {
+    // Picked from the pharmacy search in the prescription form (walk-ins).
+    const ph = await require('../pharmacies').get(pharmacyId);
+    if (ph) {
+      await db.run('UPDATE bookings SET pharmacy_name = ?, pharmacy_id = ? WHERE id = ?', [require('../pharmacies').label(ph), ph.id, req.params.id]);
+      booking = { ...booking, pharmacy_name: require('../pharmacies').label(ph), pharmacy_id: ph.id };
+    }
+  } else if (typeof pharmacyName === 'string' && pharmacyName.trim() && pharmacyName.trim() !== booking.pharmacy_name) {
+    await db.run('UPDATE bookings SET pharmacy_name = ?, pharmacy_id = NULL WHERE id = ?', [pharmacyName.trim().slice(0, 255), req.params.id]);
+    booking = { ...booking, pharmacy_name: pharmacyName.trim().slice(0, 255), pharmacy_id: null };
   }
   const info = await db.run(`
     INSERT INTO prescriptions (booking_id, medication, dose, frequency, duration, instructions, quantity, doctor_name, doctor_reg_number, signature_id)
@@ -749,6 +761,7 @@ router.post('/bookings/:id/prescriptions', requireDoctor, async (req, res) => {
       rx: { id: info.lastInsertRowid, medication, dose, frequency, duration, instructions, quantity, doctor_name: doctor.name, doctor_reg_number: doctor.reg_number, issued_at: new Date() },
       booking: await enrichBooking(booking), practice, signature: await signatures.buffer(doctor.signature_id),
     });
+    const pharmacyInfo = booking.pharmacy_id ? await require('../pharmacies').get(booking.pharmacy_id) : null;
     // Who forwards prescriptions to pharmacies: the addresses set in Website settings → Booking rules, or every admin.
     const copyTo = (await require('../controls').rules()).rxCopyTo;
     const admins = copyTo ? copyTo.split(/,\s*/).map((email) => ({ email })) : await db.all('SELECT email FROM admins');
@@ -760,6 +773,7 @@ router.post('/bookings/:id/prescriptions', requireDoctor, async (req, res) => {
           ${emailHeader(practice)}
           <p>A new prescription was issued for <strong>${esc(booking.patient_name)}</strong> (${booking.service_type === 'walk_in' ? 'walk-in visit' : 'online consultation'}).</p>
           <p><strong>Pharmacy:</strong> ${esc(booking.pharmacy_name || 'Not given — check with the patient')}</p>
+          ${pharmacyInfo ? `<p><strong>Pharmacy address:</strong> ${esc(require('../pharmacies').fullAddress(pharmacyInfo))}<br><strong>Healthmail:</strong> ${pharmacyInfo.healthmail ? `<a href="mailto:${esc(pharmacyInfo.healthmail)}">${esc(pharmacyInfo.healthmail)}</a>` : 'not on file yet — add it in Admin → Pharmacies'}<br><span style="color:#555;font-size:13px;">PSI registration ${esc(pharmacyInfo.id)}</span></p>` : '<p style="color:#555;font-size:13px;">The patient typed the pharmacy name (not picked from the list), so please check the address and Healthmail.</p>'}
           <p>Please find the prescription attached as a PDF to forward to the pharmacy via Healthlink.</p>
           <p>Prescribed by ${esc(doctor.name)} (${esc(doctor.reg_number)})</p>
         `,

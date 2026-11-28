@@ -317,6 +317,8 @@ async function initSchema() {
   await ensureColumn('bookings', 'stripe_payment_intent', 'VARCHAR(255) NULL');
   // Prescription requests: requested -> issued (sent to the pharmacy by the team) or declined (doctor messaged the patient).
   await ensureColumn('bookings', 'rx_status', 'VARCHAR(16) NULL');
+  // The pharmacy picked from the directory search (server/pharmacies.js); pharmacy_name keeps the text shown.
+  await ensureColumn('bookings', 'pharmacy_id', 'VARCHAR(20) NULL');
   // Manual refunds (button after declining a prescription request) — see server/refunds.js.
   await ensureColumn('bookings', 'refunded_at', 'DATETIME NULL');
   await ensureColumn('bookings', 'refund_cents', 'INT NULL');

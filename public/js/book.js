@@ -710,3 +710,6 @@ fetch('/api/services').then((r) => { if (!r.ok) throw new Error('services'); ret
     grid.innerHTML = '<div class="notice" style="grid-column:1/-1;"><strong>We couldn\'t load our services just now.</strong>Please refresh the page, or <a href="/contact/">contact us</a> and we\'ll help you book.</div>';
   }
 });
+
+// Pharmacy search (Irish pharmacies from the PSI register) on the pharmacy box.
+if (window.PharmacySearch) window.PharmacySearch.attach(document.getElementById('pharmacyInput'), document.getElementById('pharmacyIdInput'));

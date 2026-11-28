@@ -152,7 +152,7 @@
           <div class="form-row"><label for="f-patientEmail">Email <span style="color:#c0392b;">*</span></label><input required type="email" name="patientEmail" id="f-patientEmail"></div>
         </div>
         <div class="form-row"><label id="addressLabel" for="addressInput">Home address</label><input name="patientAddress" id="addressInput" placeholder="Needed for sick certs / referral letters if you need one"></div>
-        <div class="form-row" id="pharmacyRow"><label id="pharmacyLabel" for="pharmacyInput">Your regular pharmacy's name <span style="color:#c0392b;">*</span></label><input name="pharmacyName" id="pharmacyInput" placeholder="e.g. Boots Pharmacy, Main Street"></div>
+        <div class="form-row" id="pharmacyRow"><label id="pharmacyLabel" for="pharmacyInput">Your regular pharmacy's name <span style="color:#c0392b;">*</span></label><input name="pharmacyName" id="pharmacyInput" placeholder="Start typing the pharmacy's name, town or Eircode"><input type="hidden" name="pharmacyId" id="pharmacyIdInput"></div>
         <div class="form-row"><label for="reasonInput"><span id="reasonLabelText">What would you like to discuss with the GP?</span> <span style="color:#c0392b;">*</span></label><textarea required name="reason" id="reasonInput" placeholder="Please describe your symptoms or the reason for this consultation"></textarea></div>
         <div class="form-grid">
           <div class="form-row" id="symptomsDurationRow"><label id="symptomsDurationLabel" for="symptomsDurationInput">How long have you had these symptoms?</label><input name="symptomsDuration" id="symptomsDurationInput" placeholder="e.g. 3 days"></div>
@@ -294,7 +294,8 @@
 
 <script src="/js/irish-time.js?v=f54854e8"></script>
 <script src="/js/questionnaires.js?v=d2ce8a6e"></script>
-<script src="/js/book.js?v=d2bbd9ee"></script>
+<script src="/js/pharmacy-search.js?v=392c040e"></script>
+<script src="/js/book.js?v=e92e441c"></script>
 <script src="/api/site-settings.js"></script>
 <script src="/js/clinic.js?v=dd645959"></script>
 <script src="/js/consent.js?v=c0bcdc2c"></script>

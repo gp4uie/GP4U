@@ -133,6 +133,14 @@ router.get('/slots', async (req, res) => {
 
 // "Apply" on the payment step: checks a voucher code and says what the price would be. Limited per network so codes
 // can't be guessed by trying thousands of them.
+// Pharmacy search on the booking form (PSI register). Names and addresses only — never Healthmail addresses.
+router.get('/pharmacies/search', formLimiter.limit('pharmacy-search', 400), async (req, res) => {
+  try {
+    const rows = await require('../pharmacies').search(String(req.query.q || '').slice(0, 80));
+    res.json(rows.map((p) => ({ id: p.id, name: p.name, address: [p.street, p.town, p.county].filter(Boolean).join(', '), town: p.town, eircode: p.eircode })));
+  } catch (err) { res.json([]); }
+});
+
 router.post('/vouchers/check', formLimiter.limit('voucher', 40), async (req, res) => {
   const service = await getService(req.body && req.body.serviceType);
   if (!service) return res.status(400).json({ error: 'Unknown service type' });
@@ -145,11 +153,19 @@ router.post('/vouchers/check', formLimiter.limit('voucher', 40), async (req, res
 router.post('/bookings', formLimiter.limit('booking', 30), async (req, res) => {
   try {
     const {
-      serviceType, patientName, patientDob, patientPhone, patientEmail, patientAddress, pharmacyName,
+      serviceType, patientName, patientDob, patientPhone, patientEmail, patientAddress, pharmacyId,
       reason, symptomsDuration, currentMedications, allergies, extraDetails,
       rxAsPrescribed, rxHealthChanges, conditionAnswers,
       slotStart, slotEnd, voucherCode,
     } = req.body;
+    let { pharmacyName } = req.body;
+    // Picked from the pharmacy search: store the directory entry and its standard name; typed by hand: kept as typed.
+    let pharmacy = null;
+    if (pharmacyId) {
+      pharmacy = await require('../pharmacies').get(pharmacyId);
+      if (pharmacy) pharmacyName = require('../pharmacies').label(pharmacy);
+    }
+    pharmacyName = String(pharmacyName || '').trim().slice(0, 255);
 
     const service = await getService(serviceType);
     if (!service) return res.status(400).json({ error: 'Unknown service type' });
@@ -201,10 +217,10 @@ router.post('/bookings', formLimiter.limit('booking', 30), async (req, res) => {
 
     await db.run(`
       INSERT INTO bookings (id, patient_token, service_type, patient_name, patient_dob, patient_phone,
-        patient_email, patient_address, pharmacy_name, reason, symptoms_duration, current_medications, allergies, extra_details,
+        patient_email, patient_address, pharmacy_name, pharmacy_id, reason, symptoms_duration, current_medications, allergies, extra_details,
         safety_answers, slot_start, slot_end, amount_cents, voucher_code, discount_cents, rx_status, status)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending_payment')
-    `, [id, patientToken, serviceType, patientName, patientDob, patientPhone, patientEmail, db.encrypt(patientAddress || ''), pharmacyName,
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending_payment')
+    `, [id, patientToken, serviceType, patientName, patientDob, patientPhone, patientEmail, db.encrypt(patientAddress || ''), pharmacyName, pharmacy ? pharmacy.id : null,
       db.encrypt(reason), db.encrypt(symptomsDuration || ''), db.encrypt(currentMedications || ''), db.encrypt(allergies || ''), db.encrypt(extraDetails || ''),
       db.encrypt(safetyAnswers),
       slotStartSql, slotEndSql, amountCents, voucher ? voucher.code : null, voucher ? voucher.discountCents : 0, rxRequest ? 'requested' : null]);

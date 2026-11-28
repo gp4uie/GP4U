@@ -137,6 +137,8 @@ app.use((err, req, res, next) => {
 
 db.initSchema()
   .then(async () => {
+    // Irish pharmacy directory (booking form search). Loaded from the PSI register on first start.
+    try { await require('./pharmacies').ensureSchema(); } catch (err) { console.error('Pharmacy directory not ready:', err.message); }
     if (!envSecretOk) {
       sessionKeys[0] = await db.getOrCreateSecret('session_secret');
       app.locals.sessionKeySource = 'database';

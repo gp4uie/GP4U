@@ -401,7 +401,7 @@
               </div>
               <div class="form-grid">
                 <div class="form-row"><label>Quantity</label><input id="rxQty"></div>
-                <div class="form-row"><label>Pharmacy <span style="font-weight:400;color:var(--ink-500);">(optional)</span></label><input id="rxPharmacy" maxlength="255" placeholder="Name of the patient's pharmacy"></div>
+                <div class="form-row"><label>Pharmacy <span style="font-weight:400;color:var(--ink-500);">(optional)</span></label><input id="rxPharmacy" maxlength="255" placeholder="Type the pharmacy's name, town or Eircode"><input type="hidden" id="rxPharmacyId"></div>
               </div>
               <div class="form-row"><label>Instructions</label><textarea id="rxInstructions" placeholder="Any further instructions for the patient/pharmacist"></textarea></div>
               <button class="btn btn-primary" onclick="issuePrescription()">Issue Prescription</button>
@@ -481,7 +481,8 @@
 
 <script src="/js/irish-time.js?v=f54854e8"></script>
 <script src="/js/net-retry.js?v=aa6cd5eb"></script>
-<script src="/js/dashboard.js?v=3204715d"></script>
+<script src="/js/pharmacy-search.js?v=392c040e"></script>
+<script src="/js/dashboard.js?v=12159e30"></script>
 <script src="/js/dashboard-clinic.js?v=95aa72a1"></script>
 <script src="/js/dashboard-signature.js?v=076d5397"></script>
 <script src="/api/site-settings.js"></script>

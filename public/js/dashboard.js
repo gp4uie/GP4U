@@ -848,7 +848,8 @@ async function openBooking(id, listKey, keepTab) {
     ${dRow('Medications (this visit)', b.current_medications)}
     ${dRow('Allergies (this visit)', b.allergies)}
     ${dRow('Additional details', b.extra_details)}
-    ${walk ? '' : dRow('Pharmacy', b.pharmacy_name)}
+    ${walk && !b.pharmacy ? '' : dRow('Pharmacy', b.pharmacy_name)}
+    ${b.pharmacy ? `<p style="margin-top:-6px;color:var(--ink-500);font-size:0.9rem;">${esc(b.pharmacy.address)}<br>Healthmail: ${b.pharmacy.healthmail ? `<strong>${esc(b.pharmacy.healthmail)}</strong>` : 'not on file — admin can add it in Admin → Pharmacies'}</p>` : ''}
     ${b.safety_answers ? `<p><strong>Safety questionnaire:</strong><br>${esc(b.safety_answers).replace(/\n/g, '<br>')}</p>` : ''}`;
 
   // Video / audio calls and patient messaging only make sense for online consultations.
@@ -902,7 +903,7 @@ async function openBooking(id, listKey, keepTab) {
     if (videoRoomUrl) { window.open(DOXY_DASHBOARD, 'gp4u-doxy'); return; }
     window.open(audioCallUrl, 'gp4u-audio-call', 'width=480,height=640');
   };
-  if (!isSameBooking) document.getElementById('rxPharmacy').value = b.pharmacy_name || '';
+  if (!isSameBooking) { document.getElementById('rxPharmacy').value = b.pharmacy_name || ''; document.getElementById('rxPharmacyId').value = b.pharmacy_id || ''; }
   renderAttachments(data.attachments);
   renderAllergyBanner(b, pp);
   renderPreviousConsultations(previous, summary);
@@ -1247,6 +1248,7 @@ async function issuePrescription() {
   const quantity = document.getElementById('rxQty').value;
   const instructions = document.getElementById('rxInstructions').value;
   const pharmacyName = document.getElementById('rxPharmacy').value;
+  const pharmacyId = document.getElementById('rxPharmacyId').value;
   if (!medication || !dose || !frequency || !duration || !quantity || !instructions) {
     alert('Please fill in all prescription fields.');
     return;
@@ -1254,7 +1256,7 @@ async function issuePrescription() {
   await doctorFetch(`/api/doctor/bookings/${currentBookingId}/prescriptions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ medication, dose, frequency, duration, quantity, instructions, pharmacyName }),
+    body: JSON.stringify({ medication, dose, frequency, duration, quantity, instructions, pharmacyName, pharmacyId }),
   });
   ['rxMed', 'rxDose', 'rxFrequency', 'rxDuration', 'rxQty', 'rxInstructions'].forEach(id => document.getElementById(id).value = '');
   openBooking(currentBookingId);
@@ -1398,3 +1400,6 @@ async function sendRxRefund() {
   if (!res.ok) { askRxRefund(false); msg.style.color = '#c0392b'; msg.textContent = data.error || 'Refund failed.'; return; }
   openBooking(currentBookingId);
 }
+
+// Pharmacy search on the prescription form (walk-ins name their pharmacy here).
+if (window.PharmacySearch) window.PharmacySearch.attach(document.getElementById('rxPharmacy'), document.getElementById('rxPharmacyId'));

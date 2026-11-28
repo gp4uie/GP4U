@@ -35,7 +35,7 @@ document.getElementById('logoutLink').addEventListener('click', async (e) => {
 
 function showAdminTab(tab) {
   activeAdminTab = tab;
-  ['analytics', 'doctors', 'reception', 'account', 'patients', 'vouchers', 'rx', 'accesslog', 'messages'].forEach((t) => {
+  ['analytics', 'doctors', 'reception', 'account', 'patients', 'vouchers', 'pharmacies', 'rx', 'accesslog', 'messages'].forEach((t) => {
     document.getElementById('tab_' + t).style.display = t === tab ? 'block' : 'none';
     document.getElementById('tabBtn_' + t).classList.toggle('active', t === tab);
   });
@@ -45,6 +45,7 @@ function showAdminTab(tab) {
   if (tab === 'account') loadMyAccount();
   if (tab === 'patients') loadPatients();
   if (tab === 'vouchers') loadVouchers();
+  if (tab === 'pharmacies' && window.loadPharmacies) window.loadPharmacies();
   if (tab === 'rx') { loadAdminPrescriptions(); loadAdminSummaries(); }
   if (tab === 'accesslog') loadAccessLog();
   if (tab === 'messages') { loadStaffDirectory(); loadStaffMessages(); }

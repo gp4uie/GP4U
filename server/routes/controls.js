@@ -129,4 +129,45 @@ router.get('/admin/controls/preview/:type', requireAdmin, async (req, res) => {
   res.send(pdf);
 });
 
+
+// ---------------------------------------------------------------- Admin → Pharmacies (server/pharmacies.js)
+const multer = require('multer');
+const PH = require('../pharmacies');
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
+const takeFile = (req, res) => new Promise((resolve) => {
+  upload.single('file')(req, res, (err) => {
+    if (err) { res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'That file is over 8 MB.' : 'Upload failed. Please try again.' }); return resolve(null); }
+    if (!req.file) { res.status(400).json({ error: 'Choose a file first.' }); return resolve(null); }
+    resolve(req.file.buffer);
+  });
+});
+
+router.get('/admin/pharmacies', requireAdmin, async (req, res) => {
+  res.json({ ...(await PH.adminList(req.query.q, req.query.missing === '1', req.query.page)), stats: await PH.stats() });
+});
+router.put('/admin/pharmacies/:id/healthmail', requireAdmin, async (req, res) => {
+  try {
+    const changed = await PH.setHealthmail(req.params.id, req.body && req.body.healthmail);
+    if (!changed) return res.status(404).json({ error: 'Pharmacy not found' });
+    await S.logChange(await adminName(req), 'Pharmacy Healthmail', `${req.params.id}: ${(req.body && req.body.healthmail) || '(removed)'}`);
+    res.json({ ok: true });
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+router.post('/admin/pharmacies/register', requireAdmin, async (req, res) => {
+  const buf = await takeFile(req, res); if (!buf) return;
+  try {
+    const r = await PH.importRegisterFile(buf);
+    await S.logChange(await adminName(req), 'Pharmacy register updated', `${r.count} pharmacies (PSI data at ${r.asOf || 'unknown date'})`);
+    res.json({ ok: true, ...r });
+  } catch (err) { res.status(400).json({ error: err.message.startsWith('This') || err.message.startsWith('Only') ? err.message : 'That file could not be read: ' + err.message }); }
+});
+router.post('/admin/pharmacies/healthmail', requireAdmin, async (req, res) => {
+  const buf = await takeFile(req, res); if (!buf) return;
+  try {
+    const r = await PH.importHealthmailFile(buf);
+    await S.logChange(await adminName(req), 'Pharmacy Healthmail list imported', `${r.matched} matched, ${r.unmatchedCount} not matched`);
+    res.json({ ok: true, ...r });
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
 module.exports = router;

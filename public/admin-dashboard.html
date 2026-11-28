@@ -39,6 +39,7 @@
     <button class="tab-btn" id="tabBtn_reception" onclick="showAdminTab('reception')">Reception</button>
     <button class="tab-btn" id="tabBtn_patients" onclick="showAdminTab('patients')">Patients</button>
     <button class="tab-btn" id="tabBtn_vouchers" onclick="showAdminTab('vouchers')">Vouchers</button>
+    <button class="tab-btn" id="tabBtn_pharmacies" onclick="showAdminTab('pharmacies')">Pharmacies</button>
     <button class="tab-btn" id="tabBtn_rx" onclick="showAdminTab('rx')">Prescriptions &amp; Summaries</button>
     <button class="tab-btn" id="tabBtn_accesslog" onclick="showAdminTab('accesslog')">Access Log</button>
     <button class="tab-btn" id="tabBtn_messages" onclick="showAdminTab('messages')">Team Messages</button>
@@ -151,6 +152,27 @@
         <tbody id="receptionLogBody"></tbody>
       </table>
     </div>
+  </div>
+
+  <div id="tab_pharmacies" style="display:none;">
+    <h1>Pharmacies</h1>
+    <p style="color:var(--ink-500);">Patients pick their pharmacy from this list when booking (they can also type one that isn't listed). The list is the Pharmaceutical Society of Ireland's public register. <strong>Healthmail addresses are only shown to admins and doctors</strong> — on the "Prescription to send" email and in the doctor's chart — never to patients.</p>
+    <p id="phStats" style="margin:10px 0;"></p>
+    <p id="phMsg" role="status" style="font-weight:600;"></p>
+    <div class="card" style="margin:12px 0;">
+      <h3 style="margin-top:0;">Update the lists</h3>
+      <div class="form-grid">
+        <div class="form-row"><label for="phRegisterFile">New PSI register (monthly)</label><input type="file" id="phRegisterFile" accept=".xlsx,.csv"><small class="ed-hint">Download "Extract of Pharmacies" from <a href="https://www.psi.ie/information-and-resources/information-about-our-public-registers" target="_blank" rel="noopener">psi.ie</a> and upload it unchanged. Healthmail addresses you've added are kept.</small></div>
+        <div class="form-row"><label for="phHealthmailFile">Healthmail address list</label><input type="file" id="phHealthmailFile" accept=".xlsx,.csv"><small class="ed-hint">e.g. the pharmacy Healthmail list from the PCRS GP Application Suite (Healthmail tab), saved as Excel or CSV. Pharmacies are matched by PSI number, or by name and town; anything unclear is listed for you to add by hand.</small></div>
+      </div>
+    </div>
+    <div class="form-grid" style="align-items:end;">
+      <div class="form-row"><label for="phSearch">Search</label><input id="phSearch" type="search" placeholder="Name, town, Eircode, PSI number or Healthmail"></div>
+      <label class="check-line"><input type="checkbox" id="phMissing"> Only pharmacies without a Healthmail address</label>
+    </div>
+    <div class="table-scroll"><table class="bookings-table"><thead><tr><th>Pharmacy</th><th>Address</th><th>Healthmail address</th></tr></thead><tbody id="phBody"></tbody></table></div>
+    <div id="phPager" style="margin:12px 0;"></div>
+    <div id="phUnmatched"></div>
   </div>
 
   <div id="tab_vouchers" style="display:none;">
@@ -337,7 +359,8 @@
 <script src="/js/irish-time.js?v=f54854e8"></script>
 <script src="/js/net-retry.js?v=aa6cd5eb"></script>
 <script src="/js/availability-editor.js?v=9f9178f4"></script>
-<script src="/js/admin-dashboard.js?v=f09ac2dc"></script>
+<script src="/js/admin-dashboard.js?v=e26c4e2d"></script>
+<script src="/js/admin-pharmacies.js?v=2a6b4ef5"></script>
 <script src="/js/nav-toggle.js?v=727b2c08"></script>
 </body>
 </html>
