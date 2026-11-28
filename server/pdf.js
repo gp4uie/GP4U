@@ -11,7 +11,11 @@ const logoBuffer = fs.existsSync(LOGO_PATH) ? fs.readFileSync(LOGO_PATH) : null;
  * reference number, when it was issued, page numbers), so everything the clinic sends looks the same and is traceable.
  * Dates are always Irish time, whatever timezone the server runs in.
  */
-const TEAL = '#0a4d4d';
+const DEFAULT_TEAL = '#0a4d4d';
+// Admin-controlled wording/colour (Website settings → Documents), passed in on practice.docs; built-in text otherwise.
+let TEAL = DEFAULT_TEAL;
+const D = (practice) => practice.docs || {};
+const fillVars = (t, vars) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 const GREY = '#5d6b6b';
 const INK = '#1a1a1a';
 
@@ -34,7 +38,7 @@ function drawLetterhead(doc, practice) {
   const right = doc.page.width - doc.page.margins.right;
   const top = doc.y;
   // The full GP4U Clinic logo (icon + name), with the slogan underneath. Falls back to the typed name if the file is missing.
-  if (logoBuffer) {
+  if (logoBuffer && D(practice).showLogo !== false) {
     const logoH = 34;
     doc.image(logoBuffer, left - 1, top, { height: logoH });
     doc.font('Helvetica').fontSize(9).fillColor(GREY).text(practice.tagline || '', left, top + logoH + 4, { width: 300 });
@@ -66,7 +70,7 @@ function drawFooters(doc, practice, reference, issued) {
     doc.font('Helvetica').fontSize(7.5).fillColor(GREY);
     if (practice.company.length) doc.text(practice.company.join('  ·  '), left, y + 6, { width: right - left, align: 'center', lineBreak: false });
     doc.text(`Reference ${reference}  ·  Issued ${dateTimeIE(issued)}  ·  Page ${i - range.start + 1} of ${range.count}`, left, y + (practice.company.length ? 18 : 8), { width: right - left, align: 'center', lineBreak: false });
-    doc.text(`Confidential: this document contains health information intended for the person named above or the recipient it is addressed to.`, left, y + (practice.company.length ? 29 : 19), { width: right - left, align: 'center', lineBreak: false });
+    doc.text(D(practice).footerNote || 'Confidential: this document contains health information intended for the person named above or the recipient it is addressed to.', left, y + (practice.company.length ? 29 : 19), { width: right - left, align: 'center', lineBreak: false });
   }
 }
 
@@ -78,6 +82,7 @@ function pdfBufferFrom(practice, reference, issued, renderFn) {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
     try {
+      TEAL = /^#[0-9a-f]{6}$/i.test(D(practice).accentColor || '') ? D(practice).accentColor : DEFAULT_TEAL;
       drawLetterhead(doc, practice);
       renderFn(doc);
       drawFooters(doc, practice, reference, issued);
@@ -118,7 +123,7 @@ function signature(doc, name, reg, practice, sigImage) {
   const y = doc.y;
   doc.strokeColor('#8a8a8a').lineWidth(0.6).moveTo(50, y).lineTo(230, y).stroke();
   doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(name, 50, y + 5);
-  doc.font('Helvetica').fontSize(10).fillColor(GREY).text(`IMC Reg No: ${reg}`).text(`Issued electronically by ${practice.name}`);
+  doc.font('Helvetica').fontSize(10).fillColor(GREY).text(`IMC Reg No: ${reg}`).text(D(practice).signatureLine || `Issued electronically by ${practice.name}`);
   doc.fillColor(INK);
 }
 
@@ -127,15 +132,15 @@ function generateSickCertPdf({ fields, booking, doctor, practice, id }) {
   const reference = `CERT-${String(id || '').padStart(5, '0') || 'NEW'}`;
   const issued = new Date();
   return pdfBufferFrom(practice, reference, issued, (doc) => {
-    doc.font('Helvetica-Bold').fontSize(16).fillColor(TEAL).text(isFitToWork ? 'Fit to Work Certificate' : 'Medical Certificate');
+    doc.font('Helvetica-Bold').fontSize(16).fillColor(TEAL).text(isFitToWork ? (D(practice).fitTitle || 'Fit to Work Certificate') : (D(practice).certTitle || 'Medical Certificate'));
     doc.moveDown(0.8);
     patientBlock(doc, booking);
     row(doc, 'Seen', visitLine(booking));
     doc.moveDown(0.8);
+    const vars = { patient: booking.patient_name, fitness: fields.fitForWork, from: dateIE(fields.dateFrom), to: fields.dateTo ? dateIE(fields.dateTo) : '', reason: fields.diagnosis, clinic: practice.name };
     const bodyText = isFitToWork
-      ? `This is to certify that ${booking.patient_name} was assessed by me and is fit to return to work from ${dateIE(fields.dateFrom)}, due to: ${fields.diagnosis}.`
-      : `This is to certify that ${booking.patient_name} was assessed by me and is ${fields.fitForWork} from ` +
-        `${dateIE(fields.dateFrom)} to ${dateIE(fields.dateTo)} inclusive, due to: ${fields.diagnosis}.`;
+      ? fillVars(D(practice).fitBody || 'This is to certify that {patient} was assessed by me and is fit to return to work from {from}, due to: {reason}.', vars)
+      : fillVars(D(practice).certBody || 'This is to certify that {patient} was assessed by me and is {fitness} from {from} to {to} inclusive, due to: {reason}.', vars);
     doc.font('Helvetica').fontSize(11.5).fillColor(INK).text(bodyText, { lineGap: 5 });
     signature(doc, doctor.name, doctor.reg_number, practice, doctor.signature);
   });
@@ -160,7 +165,7 @@ function generateReferralPdf({ fields, booking, doctor, practice, isAE, id }) {
     row(doc, 'Allergies', booking.allergies);
     row(doc, 'Current medicines', booking.current_medications);
     doc.moveDown(0.8);
-    doc.font('Helvetica').fontSize(11).fillColor(INK).text('Dear Colleague,', { lineGap: 3 });
+    doc.font('Helvetica').fontSize(11).fillColor(INK).text(D(practice).referralGreeting || 'Dear Colleague,', { lineGap: 3 });
     doc.moveDown(0.6);
     doc.font('Helvetica-Bold').fontSize(12).text('Clinical summary');
     doc.font('Helvetica').fontSize(11).text(fields.clinicalSummary, { lineGap: 4 });
@@ -168,9 +173,9 @@ function generateReferralPdf({ fields, booking, doctor, practice, isAE, id }) {
     doc.font('Helvetica-Bold').fontSize(12).text('Reason for referral');
     doc.font('Helvetica').fontSize(11).text(fields.reasonForReferral, { lineGap: 4 });
     doc.moveDown(0.8);
-    doc.text(`Thank you for seeing this patient. Please reply to ${[practice.email, practice.phone].filter(Boolean).join(' or ') || practice.name}.`, { lineGap: 3 });
+    doc.text(fillVars(D(practice).referralClosing || 'Thank you for seeing this patient. Please reply to {contact}.', { contact: [practice.email, practice.phone].filter(Boolean).join(' or ') || practice.name, clinic: practice.name }), { lineGap: 3 });
     doc.moveDown(0.6);
-    doc.text('Yours sincerely,');
+    doc.text(D(practice).signOff || 'Yours sincerely,');
     signature(doc, doctor.name, doctor.reg_number, practice, doctor.signature);
   });
 }
@@ -179,7 +184,7 @@ function generatePrescriptionPdf({ rx, booking, practice, signature: sigImage })
   const reference = `RX-${String(rx.id || '').padStart(5, '0') || 'NEW'}`;
   const issued = rx.issued_at || new Date();
   return pdfBufferFrom(practice, reference, issued, (doc) => {
-    doc.font('Helvetica-Bold').fontSize(16).fillColor(TEAL).text('Prescription');
+    doc.font('Helvetica-Bold').fontSize(16).fillColor(TEAL).text(D(practice).rxTitle || 'Prescription');
     doc.moveDown(0.8);
     patientBlock(doc, booking);
     row(doc, 'Seen', visitLine(booking));
@@ -195,6 +200,7 @@ function generatePrescriptionPdf({ rx, booking, practice, signature: sigImage })
     row(doc, 'Quantity', rx.quantity);
     row(doc, 'Instructions', rx.instructions);
     row(doc, 'Date of issue', dateIE(issued));
+    if (String(D(practice).rxNote || '').trim()) { doc.moveDown(0.4); doc.font('Helvetica-Oblique').fontSize(10).fillColor(GREY).text(D(practice).rxNote, 50, doc.y, { width: doc.page.width - 100, lineGap: 2 }); doc.fillColor(INK); }
     signature(doc, rx.doctor_name, rx.doctor_reg_number, practice, sigImage);
   });
 }

@@ -29,6 +29,7 @@ const upload = multer({
 const EMAIL_RE = /^[^\s@<>"`()\\,;:]+@[^\s@<>"'`()\\,;:]+\.[^\s@<>"'`()\\,;:]+$/;
 
 const { isRxService } = require('../rxServices');
+const { sendPatientEmail } = require('../patientEmails');
 
 // Plausibility check, not an identity check — just rejects the obviously-impossible dates a typo
 // or placeholder value produces (e.g. a test record with DOB "1111-11-11"). Mirrors the
@@ -59,47 +60,14 @@ async function notifyBookingPaid(booking) {
   const link = `${siteUrl()}/confirmation.html?id=${booking.id}&token=${booking.patient_token}`;
   if (isRxService(booking.service_type)) {
     // A prescription request: no appointment time, nothing to join.
-    try {
-      const practice = await getPractice();
-      await mailer.sendMail({
-        to: booking.patient_email,
-        subject: `We've received your prescription request — ${practice.name}`,
-        html: `
-          ${emailHeader(practice)}
-          <p>Hi ${esc(booking.patient_name)},</p>
-          <p>Thank you — your <strong>${esc(serviceLabel)}</strong> request has been sent to our GPs.<br>Reference: <strong>${esc(booking.id)}</strong></p>
-          <p>A GP will review it. If it is approved, our team sends the prescription directly to your pharmacy (${esc(booking.pharmacy_name || 'the pharmacy you named')}) — you don't need to collect anything from us. If the GP needs more information, they will message you and we'll email you.</p>
-          ${emailButton(link, 'View my request')}
-          <p>Keep this email safe — this link is your private access to your request. Please don't forward it.</p>
-          ${emailFooter(practice)}
-        `,
-      });
-    } catch (err) { console.log('Prescription request confirmation email not sent:', err.message); }
+    await sendPatientEmail('rxReceived', { to: booking.patient_email, patient: booking.patient_name, link, vars: { service: serviceLabel, ref: booking.id, pharmacy: booking.pharmacy_name || 'the pharmacy you named' } });
     try { await notifyDoctorsOfBooking(booking, serviceLabel); } catch (err) { console.log('Doctor notification not sent:', err.message); }
     return;
   }
-  try {
-    const practice = await getPractice();
-    await mailer.sendMail({
-      to: booking.patient_email,
-      subject: `Your ${practice.name} booking is confirmed`,
-      html: `
-        ${emailHeader(practice)}
-        <p>Hi ${esc(booking.patient_name)},</p>
-        <p>Your <strong>${esc(serviceLabel)}</strong> booking is confirmed for
-        <strong>${esc(new Date(booking.slot_start).toLocaleString('en-IE', { timeZone: 'Europe/Dublin', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}</strong> (Irish time).<br>
-        Booking reference: <strong>${esc(booking.id)}</strong></p>
-        <p>Use the link below any time to view your booking, message your GP, join your call when your GP starts it,
-        and download anything they issue you:</p>
-        ${emailButton(link, 'View my booking')}
-        <p>At your appointment time, open this link and keep the page open. We'll also email you when your GP starts the call.</p>
-        <p>Keep this email safe — this link is your private access to your booking. Please don't forward it.</p>
-        ${emailFooter(practice)}
-      `,
-    });
-  } catch (err) {
-    console.log('Booking confirmation email not sent:', err.message);
-  }
+  await sendPatientEmail('bookingConfirmed', { to: booking.patient_email, patient: booking.patient_name, link, vars: {
+    service: serviceLabel, ref: booking.id,
+    when: new Date(booking.slot_start).toLocaleString('en-IE', { timeZone: 'Europe/Dublin', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }),
+  } });
 
   // Every doctor scheduled at that time gets a personal "claim this case" link (see server/claims.js).
   try {
@@ -411,7 +379,12 @@ router.post('/bookings/:id/messages', requirePatientToken, async (req, res) => {
       const doc = await db.get('SELECT email FROM doctors WHERE id = ? AND active = 1', [req.booking.claimed_by]);
       if (doc && doc.email) recipients.add(doc.email.toLowerCase());
     }
-    if (!recipients.size && process.env.DOCTOR_EMAIL) recipients.add(process.env.DOCTOR_EMAIL.toLowerCase());
+    if (!recipients.size) {
+      // Nobody has the case yet: the addresses set in Website settings → Booking rules, else DOCTOR_EMAIL.
+      const fallback = (await require('../controls').rules()).messageFallback;
+      if (fallback) fallback.split(/,\s*/).forEach((e) => recipients.add(e));
+      else if (process.env.DOCTOR_EMAIL) recipients.add(process.env.DOCTOR_EMAIL.toLowerCase());
+    }
     if (recipients.size) {
       const practice = await getPractice();
       const link = `${siteUrl()}/dashboard.html?open=${encodeURIComponent(req.booking.id)}&tab=messages`;

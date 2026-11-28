@@ -12,6 +12,7 @@ const { router: patientRoutes } = require('./routes/patient');
 const { router: adminRoutes } = require('./routes/admin');
 const contentRoutes = require('./routes/content');
 const siteRoutes = require('./routes/site');
+const controlRoutes = require('./routes/controls');
 const clinicRoutes = require('./routes/clinic');
 const { router: receptionRoutes } = require('./routes/reception');
 const seo = require('./seo');
@@ -116,6 +117,7 @@ app.use('/api/patient', patientRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', contentRoutes);
 app.use('/api', siteRoutes);
+app.use('/api', controlRoutes);
 app.use('/api', marketingRoutes);
 app.use(seo.notFound);
 

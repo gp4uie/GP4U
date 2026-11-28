@@ -61,47 +61,23 @@ async function getCurrentDoctor(req) {
   return db.get('SELECT * FROM doctors WHERE id = ?', [req.session.doctorId]);
 }
 
-// Patient-facing notices about documents. Same privacy rule as message notices: the email names
-// the kind of document but never its contents (no diagnosis, no medication) and links to the
-// patient's own consultation page, where it can be viewed and printed. Best-effort and skipped
-// for patients with no email on file (common for walk-ins).
-async function sendPatientNotice(booking, subject, paragraphs, buttonText) {
-  if (!booking || !booking.patient_email) return;
-  try {
-    const practice = await getPractice();
-    const link = `${siteUrl()}/confirmation.html?id=${booking.id}&token=${booking.patient_token}`;
-    await mailer.sendMail({
-      to: booking.patient_email,
-      subject: `${subject} — ${practice.name}`,
-      html: `
-        ${emailHeader(practice)}
-        <p>Hi ${esc(booking.patient_name)},</p>
-        ${paragraphs.map((p) => `<p>${p}</p>`).join('')}
-        ${emailButton(link, buttonText)}
-        ${emailFooter(practice)}
-      `,
-    });
-  } catch (err) { console.log('Patient document notice not sent:', err.message); }
-}
+// Patient-facing notices never contain health details (no diagnosis, medication or message text), only a link to the
+// patient's own page. Skipped for patients with no email on file (common for walk-ins).
 // Plain-English name for patient emails ("your specialist referral letter", not "Referral Letter — Specialist").
 const PATIENT_DOC_NAMES = { referral_ae: 'emergency department referral letter', referral_specialist: 'specialist referral letter' };
 function patientDocName(doc) { return PATIENT_DOC_NAMES[doc.doc_type] || certLabelFor(doc); }
-function notifyPatientDocumentReady(booking, label) {
-  return sendPatientNotice(booking, `Your ${label.toLowerCase()} is ready`,
-    [`Your GP has issued a <strong>${esc(label.toLowerCase())}</strong> for you. For your privacy the details aren't in this email. You can view, download and print it here:`],
-    'View my document');
+// Patient emails use the wording an admin set in Website settings → Patient emails (server/controls.js).
+const { sendPatientEmail } = require('../patientEmails');
+const patientLink = (b) => `${siteUrl()}/confirmation.html?id=${b.id}&token=${b.patient_token}`;
+function emailPatient(key, booking, vars = {}) {
+  if (!booking || !booking.patient_email) return Promise.resolve(false);
+  return sendPatientEmail(key, { to: booking.patient_email, patient: booking.patient_name, link: patientLink(booking), vars: { ref: booking.id, ...vars } });
 }
+function notifyPatientDocumentReady(booking, label) { return emailPatient('docReady', booking, { document: label.toLowerCase() }); }
 function notifyPatientRxIssued(booking, isRequest) {
-  return sendPatientNotice(booking, 'Your prescription has been issued and sent to your pharmacy',
-    [isRequest ? `Good news — your GP has approved your prescription request.` : 'Your GP has issued a prescription for you.',
-      `Our team is sending the prescription directly to your pharmacy${booking.pharmacy_name ? `, <strong>${esc(booking.pharmacy_name)}</strong>,` : ''} through Healthlink. You don't need to collect anything from us — please contact your pharmacy before collecting your medication.`],
-    'View my request');
+  return emailPatient(isRequest ? 'rxIssued' : 'rxIssuedConsult', booking, { pharmacy: booking.pharmacy_name || 'the pharmacy you named' });
 }
-function notifyPatientSentOn(booking, label, toEmail) {
-  return sendPatientNotice(booking, `Your ${label.toLowerCase()} has been sent`,
-    [`Your GP has sent your <strong>${esc(label.toLowerCase())}</strong> to <strong>${esc(toEmail)}</strong>.`, 'You can see a copy here:'],
-    'View my documents');
-}
+function notifyPatientSentOn(booking, label, toEmail) { return emailPatient('docSent', booking, { document: label.toLowerCase(), sentTo: toEmail }); }
 
 router.post('/login', async (req, res) => {
   const { email, password } = req.body;
@@ -483,10 +459,7 @@ router.post('/bookings/:id/rx-decline', requireDoctor, async (req, res) => {
   if (!taken.ok) return res.status(409).json({ error: `${taken.claimedByName || 'Another doctor'} has claimed this case.` });
   await db.run("UPDATE bookings SET rx_status = 'declined' WHERE id = ?", [req.params.id]);
   await db.run("INSERT INTO messages (booking_id, sender, body) VALUES (?, 'doctor', ?)", [req.params.id, message]);
-  await sendPatientNotice(booking, 'About your prescription request',
-    ['Your GP has reviewed your prescription request and has sent you a message — they could not issue it yet. For your privacy the message is not included in this email.',
-      'Please read it and reply on your request page:'],
-    'Read the message');
+  await emailPatient('rxDeclined', booking);
   res.json({ ok: true });
 });
 
@@ -500,9 +473,7 @@ router.post('/bookings/:id/refund', requireDoctor, async (req, res) => {
   const doctor = await getCurrentDoctor(req);
   const result = await require('../refunds').refundBooking(booking, doctor.name);
   if (!result.ok) return res.status(result.status).json({ error: result.error });
-  await sendPatientNotice(booking, 'Your payment has been refunded',
-    [`We have refunded your payment of <strong>€${(result.amount / 100).toFixed(2)}</strong> for your prescription request. It usually reaches your card within 5–10 working days.`],
-    'View my request');
+  await emailPatient('refund', booking, { amount: (result.amount / 100).toFixed(2) });
   res.json({ ok: true, amount_cents: result.amount });
 });
 
@@ -517,21 +488,7 @@ router.post('/bookings/:id/messages', requireDoctor, async (req, res) => {
   // content — only the same "you have a message" notice a patient portal would show.
   try {
     const booking = await db.get('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
-    if (booking && booking.patient_email) {
-      const practice = await getPractice();
-      const link = `${siteUrl()}/confirmation.html?id=${booking.id}&token=${booking.patient_token}`;
-      await mailer.sendMail({
-        to: booking.patient_email,
-        subject: `New message about your consultation — ${practice.name}`,
-        html: `
-          ${emailHeader(practice)}
-          <p>Hi ${esc(booking.patient_name)},</p>
-          <p>Your GP has sent you a message about your consultation. For your privacy it isn't included in this email. Read it and reply here:</p>
-          ${emailButton(link, 'Read my message')}
-          ${emailFooter(practice)}
-        `,
-      });
-    }
+    await emailPatient('gpMessage', booking);
   } catch (err) { console.log('Patient message notification email not sent:', err.message); }
   res.json({ ok: true });
 });
@@ -619,19 +576,7 @@ router.post('/bookings/:id/start-call', requireDoctor, async (req, res) => {
 
   // Best-effort — reaches the patient even if they don't have the confirmation page open.
   try {
-    const link = `${siteUrl()}/confirmation.html?id=${booking.id}&token=${booking.patient_token}`;
-    await mailer.sendMail({
-      to: booking.patient_email,
-      subject: `${(await getPractice()).name}: your GP is ready — join your call now`,
-      html: `
-        ${emailHeader(await getPractice())}
-        <p>Hi ${esc(booking.patient_name)},</p>
-        <p>Your GP has started your ${mode === 'audio' ? 'phone (audio)' : 'video'} consultation and is waiting for you now.</p>
-        ${emailButton(link, 'Join my consultation')}
-        <p>Open the link on a phone, tablet or computer${mode === 'audio' ? ' with a microphone' : ' with a camera and microphone'}, and allow access when your browser asks.</p>
-        ${emailFooter(await getPractice())}
-      `,
-    });
+    await emailPatient('callStarted', booking, { mode: mode === 'audio' ? 'phone (audio)' : 'video', device: mode === 'audio' ? 'with a microphone' : 'with a camera and microphone' });
   } catch (err) {
     console.log('Call-started email not sent:', err.message);
   }
@@ -804,7 +749,9 @@ router.post('/bookings/:id/prescriptions', requireDoctor, async (req, res) => {
       rx: { id: info.lastInsertRowid, medication, dose, frequency, duration, instructions, quantity, doctor_name: doctor.name, doctor_reg_number: doctor.reg_number, issued_at: new Date() },
       booking: await enrichBooking(booking), practice, signature: await signatures.buffer(doctor.signature_id),
     });
-    const admins = await db.all('SELECT email FROM admins');
+    // Who forwards prescriptions to pharmacies: the addresses set in Website settings → Booking rules, or every admin.
+    const copyTo = (await require('../controls').rules()).rxCopyTo;
+    const admins = copyTo ? copyTo.split(/,\s*/).map((email) => ({ email })) : await db.all('SELECT email FROM admins');
     for (const admin of admins) {
       await mailer.sendMail({
         to: admin.email,
@@ -882,9 +829,7 @@ router.post('/prescriptions/:rxId/send', requireDoctor, async (req, res) => {
       attachments: [{ filename: `Prescription-${fileSafe(booking.patient_name)}.pdf`, content: pdfBuffer, contentType: 'application/pdf' }],
     });
     await db.run("UPDATE prescriptions SET sent_to_email = ?, sent_at = NOW() WHERE id = ?", [toEmail, req.params.rxId]);
-    sendPatientNotice(booking, 'Your prescription has been sent to your pharmacy',
-      [`Your GP has sent your prescription to <strong>${esc(toEmail)}</strong>. Please contact your pharmacy before collecting your medication.`],
-      'View my consultation');
+    emailPatient('rxSent', booking, { sentTo: toEmail });
     // Sending it counts as the associated task being done, whether or not the doctor also
     // ticks it off manually.
     await db.run(

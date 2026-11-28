@@ -14,6 +14,9 @@
     photos: ['Photos', 'Replace the pictures shown on the home page and page headers.'],
     faq: ['FAQs', 'Edit the questions and answers on the FAQ page.'],
     banner: ['Announcement bar', 'A message across the top of every page, e.g. "Closed on Monday 3 August".'],
+    documents: ['Documents (PDFs & printouts)', 'The look and wording of prescriptions, medical certificates and referral letters.'],
+    emails: ['Patient emails', 'The wording of every email patients receive. Health details are never put in emails.'],
+    rules: ['Booking rules', 'How online booking works, and who is emailed about prescriptions and messages.'],
     history: ['Change history', 'Who changed what, and when. You can go back to an earlier version.'],
   };
   let DATA = null;
@@ -65,7 +68,7 @@
     render(name);
   }
   function render(name) {
-    ({ details: renderDetails, hours: renderHours, fees: renderFees, text: renderText, photos: renderPhotos, faq: renderFaq, banner: renderBanner, history: renderHistory })[name]();
+    ({ details: renderDetails, hours: renderHours, fees: renderFees, text: renderText, photos: renderPhotos, faq: renderFaq, banner: renderBanner, documents: renderDocuments, emails: renderEmails, rules: renderRules, history: renderHistory })[name]();
   }
   document.querySelectorAll('#siteNav [data-pane]').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.pane)));
   // Any typing in a pane counts as an unsaved change until a save succeeds (ok() clears it).
@@ -393,6 +396,129 @@
         await send('/api/admin/site/banner', 'PUT', { enabled: $('bOn').checked, text: val('bText'), tone: $('bTone').value, linkText: val('bLinkText'), linkUrl: val('bLinkUrl') });
         await reload(); ok($('bOn').checked ? 'Saved. The bar is now showing on every page.' : 'Saved. The bar is turned off.');
       } catch (er) { fail(er); }
+    });
+  }
+
+  // ---------------------------------------------------------------- Documents / Patient emails / Booking rules
+  // Settings from server/controls.js. Loaded fresh each time one of these panes opens.
+  const varHint = (vars) => (vars && vars.length ? 'You can use: ' + vars.map((x) => '<code>{' + esc(x) + '}</code>').join(' ') : '');
+  async function loadControls(paneId) {
+    $(paneId).innerHTML = '<p class="ed-hint">Loading…</p>';
+    return api('/api/admin/controls');
+  }
+
+  async function renderDocuments() {
+    let c; try { c = await loadControls('pane_documents'); } catch (e) { return fail(e); }
+    const v = c.documents.values; const F = c.documents.fields;
+    const one = (k) => {
+      const f = F[k];
+      if (f.type === 'bool') return `<label class="check-line" style="grid-column:1/-1;"><input type="checkbox" id="doc_${k}"${v[k] ? ' checked' : ''}> ${esc(f.label)}</label>`;
+      if (f.type === 'color') return `<div class="form-row"><label for="doc_${k}">${esc(f.label)}</label><input type="color" id="doc_${k}" value="${esc(v[k])}" style="height:44px;width:96px;padding:2px;"></div>`;
+      return field('doc_' + k, esc(f.label), v[k], { wide: f.area, area: f.area, max: f.max, rows: 3, hint: [f.hint ? esc(f.hint) : '', varHint(f.vars)].filter(Boolean).join(' ') });
+    };
+    const group = (title, keys, preview) => `<h2${title === 'Look' ? '' : ' style="margin-top:26px;"'}>${title}</h2>
+      ${preview ? `<p>${preview.map(([t, label]) => `<a class="btn btn-secondary" style="margin:0 8px 8px 0;" target="_blank" href="/api/admin/controls/preview/${t}">Preview ${label} ↗</a>`).join('')}</p>` : ''}
+      <div class="form-grid">${keys.map(one).join('')}</div>`;
+    $('pane_documents').innerHTML = `
+      <form class="card site-form" id="docForm" novalidate>
+        <p class="ed-hint">These apply to every new PDF and printout. The clinic name, address, phone and email in the letterhead come from <strong>Clinic details</strong>. Save, then use the Preview buttons to see an example (sample patient only).</p>
+        ${group('Look', ['accentColor', 'showLogo', 'signatureLine', 'footerNote'])}
+        ${group('Prescriptions', ['rxTitle', 'rxNote'], [['rx', 'prescription']])}
+        ${group('Medical certificates', ['certTitle', 'certBody', 'fitTitle', 'fitBody'], [['cert', 'medical certificate'], ['fit', 'fit-to-work certificate']])}
+        ${group('Referral letters', ['referralGreeting', 'referralClosing', 'signOff'], [['referral', 'referral letter']])}
+        <div class="ed-actions sticky-actions"><button class="btn btn-primary btn-lg" type="submit">Save documents</button><button class="btn btn-secondary" type="button" id="docReset">Put back to the original</button></div>
+      </form>`;
+    $('docForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); clearMsg();
+      const body = {};
+      Object.entries(F).forEach(([k, f]) => { body[k] = f.type === 'bool' ? $('doc_' + k).checked : $('doc_' + k).value; });
+      try { await send('/api/admin/controls/documents', 'PUT', body); ok('Saved. New prescriptions, certificates and letters use this from now on — use Preview to check.'); } catch (er) { fail(er); }
+    });
+    $('docReset').addEventListener('click', async () => {
+      if (!window.confirm('Put all document wording and the colour back to the original? (You can undo this in Change history.)')) return;
+      try { await send('/api/admin/controls/reset/documents', 'POST'); dirty = false; await renderDocuments(); ok('Put back to the original.'); } catch (er) { fail(er); }
+    });
+  }
+
+  async function renderEmails() {
+    let c; try { c = await loadControls('pane_emails'); } catch (e) { return fail(e); }
+    const T = c.emails.templates;
+    const card = (key) => {
+      const t = T[key]; const cur = t.current;
+      return `<details class="card" style="margin-bottom:12px;" data-key="${key}">
+        <summary style="cursor:pointer;"><strong>${esc(t.label)}</strong>${t.edited ? ' <span class="badge badge-green">edited</span>' : ''}<br><small class="ed-hint">${esc(t.when)}</small></summary>
+        <div class="form-grid" style="margin-top:12px;">
+          ${field('em_' + key + '_subject', 'Subject', cur.subject, { wide: true, max: 200 })}
+          ${field('em_' + key + '_body', 'Main text', cur.body, { wide: true, area: true, rows: 6, max: 3000, hint: 'A blank line starts a new paragraph. **Two stars** make text bold. ' + varHint(t.vars) })}
+          ${t.hasButton ? field('em_' + key + '_button', 'Button label (the button opens the patient\'s own page)', cur.button, { max: 40 }) : ''}
+          ${t.hasButton ? field('em_' + key + '_after', 'Text under the button (optional)', cur.after, { wide: true, area: true, rows: 3, max: 2000 }) : ''}
+        </div>
+        <div class="ed-actions">
+          <button class="btn btn-primary" type="button" data-save="${key}">Save this email</button>
+          <button class="btn btn-secondary" type="button" data-test="${key}">Save &amp; send me a test</button>
+          ${t.edited ? `<button class="btn btn-secondary" type="button" data-reset="${key}">Put back to the original</button>` : ''}
+        </div>
+      </details>`;
+    };
+    const box = fresh('pane_emails');
+    box.innerHTML = `
+      <p class="ed-hint">Click an email to change its wording. Words in curly brackets like <code>{patient}</code> are filled in automatically. For privacy, emails never contain diagnoses, medicines or message text — only a link to the patient's own secure page.</p>
+      ${Object.keys(T).map(card).join('')}
+      <div class="card site-form" style="margin-top:18px;">
+        <h2>Line at the bottom of every patient email</h2>
+        <div class="form-grid">${field('emFooter', 'Footer line', c.emails.footer, { wide: true, max: 400, hint: 'Shown under "Questions? phone · email". ' + varHint(['clinic', 'website']) })}</div>
+        <div class="ed-actions"><button class="btn btn-primary" type="button" id="emFooterSave">Save footer</button></div>
+      </div>`;
+    const collect = (key) => {
+      const g = (p) => ($('em_' + key + '_' + p) ? $('em_' + key + '_' + p).value : '');
+      return { templates: { [key]: { subject: g('subject'), body: g('body'), button: g('button'), after: g('after') } }, footer: val('emFooter') };
+    };
+    box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-save],[data-test],[data-reset]'); if (!b) return;
+      clearMsg();
+      try {
+        if (b.dataset.reset) {
+          if (!window.confirm('Put this email back to its original wording?')) return;
+          await send('/api/admin/controls/emails/' + b.dataset.reset + '/reset', 'POST'); dirty = false; await renderEmails(); ok('Put back to the original.'); return;
+        }
+        const key = b.dataset.save || b.dataset.test;
+        await send('/api/admin/controls/emails', 'PUT', collect(key));
+        if (b.dataset.test) { const r = await send('/api/admin/controls/emails/' + key + '/test', 'POST'); ok('Saved, and a test was sent to ' + r.sentTo + ' (with example details).'); }
+        else ok('Saved. Patients get the new wording from now on.');
+      } catch (er) { fail(er); }
+    });
+    $('emFooterSave').addEventListener('click', async () => {
+      clearMsg();
+      try { await send('/api/admin/controls/emails', 'PUT', { templates: {}, footer: val('emFooter') }); ok('Saved.'); } catch (er) { fail(er); }
+    });
+  }
+
+  async function renderRules() {
+    let c; try { c = await loadControls('pane_rules'); } catch (e) { return fail(e); }
+    const v = c.rules.values; const F = c.rules.fields;
+    const num = (k) => `<div class="form-row"><label for="rl_${k}">${esc(F[k].label)}</label><input id="rl_${k}" type="number" min="${F[k].min}" max="${F[k].max}" step="1" value="${esc(v[k])}">${F[k].hint ? `<small class="ed-hint">${esc(F[k].hint)}</small>` : ''}</div>`;
+    $('pane_rules').innerHTML = `
+      <form class="card site-form" id="rulesForm" novalidate>
+        <h2>Online booking</h2>
+        <div class="form-grid">${num('maxPerSlot')}${num('daysAhead')}${num('minNoticeMins')}</div>
+        <p class="ed-hint">Doctors' working hours are set per doctor in the admin dashboard (Doctors tab). Prices and services are in <a href="/content-editor.html">Services, prices &amp; health posts</a>.</p>
+        <h2 style="margin-top:26px;">Who gets emailed</h2>
+        <div class="form-grid">
+          ${field('rlRx', 'Who receives issued prescriptions (to forward to pharmacies via Healthlink)', v.rxCopyTo, { wide: true, max: 600, placeholder: 'Leave empty = every admin', hint: 'One or more email addresses, separated by commas. Empty = every admin account.' })}
+          ${field('rlMsg', 'Who is told about a patient message when no doctor has taken the case yet', v.messageFallback, { wide: true, max: 600, placeholder: 'Leave empty = the address in the hosting settings (DOCTOR_EMAIL)', hint: 'Once a doctor takes a case, patient messages go to that doctor.' })}
+        </div>
+        <div class="ed-actions"><button class="btn btn-primary btn-lg" type="submit">Save booking rules</button><button class="btn btn-secondary" type="button" id="rulesReset">Put back to the original</button></div>
+      </form>`;
+    $('rulesForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); clearMsg();
+      try {
+        await send('/api/admin/controls/rules', 'PUT', { maxPerSlot: Number($('rl_maxPerSlot').value), daysAhead: Number($('rl_daysAhead').value), minNoticeMins: Number($('rl_minNoticeMins').value), rxCopyTo: val('rlRx'), messageFallback: val('rlMsg') });
+        ok('Saved. The booking calendar uses these rules straight away.');
+      } catch (er) { fail(er); }
+    });
+    $('rulesReset').addEventListener('click', async () => {
+      if (!window.confirm('Put the booking rules back to the original?')) return;
+      try { await send('/api/admin/controls/reset/rules', 'POST'); dirty = false; await renderRules(); ok('Put back to the original.'); } catch (er) { fail(er); }
     });
   }
 

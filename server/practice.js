@@ -59,7 +59,13 @@ async function getPractice() {
     c.companyNumber && `Registered in Ireland, company no. ${c.companyNumber}`,
     c.registeredOffice && `Registered office: ${c.registeredOffice}`,
   ].filter(Boolean);
-  return { name: c.name, tagline: c.tagline, addressLines, address: addressLines.join(', '), phone: c.phone || '', email: c.email || '', website, company };
+  // Admin-controlled document wording/colour (Website settings → Documents) and the email footer line.
+  const controls = require('./controls');
+  let docs = {}; let footerText = controls.EMAIL_FOOTER_DEFAULT;
+  try { docs = await controls.documents(); footerText = await controls.emailFooterText(); } catch (err) { /* defaults */ }
+  const base = { name: c.name, tagline: c.tagline, addressLines, address: addressLines.join(', '), phone: c.phone || '', email: c.email || '', website, company };
+  docs = { ...docs, signatureLine: controls.fill(docs.signatureLine || 'Issued electronically by {clinic}', { clinic: c.name }) };
+  return { ...base, docs, emailFooterNote: controls.fill(footerText, { clinic: c.name, website }) };
 }
 
 const escapeHtml = (v) => String(v === null || v === undefined ? '' : v)
@@ -72,7 +78,8 @@ const emailHeader = (p) => `<p style="color:#555;font-size:13px;margin:0 0 18px;
 // The line at the bottom of patient-facing emails: how to reach the clinic, and that this is an automated message.
 const emailFooter = (p) => {
   const contact = [p.phone, p.email].filter(Boolean).join(' · ');
-  return `<p style="color:#555;font-size:13px;margin-top:24px;">${contact ? `Questions? ${escapeHtml(contact)}<br>` : ''}This is an automated message from ${escapeHtml(p.name)} (${escapeHtml(p.website)}). In an emergency call 112 or 999.</p>`;
+  const note = p.emailFooterNote || `This is an automated message from ${p.name} (${p.website}). In an emergency call 112 or 999.`;
+  return `<p style="color:#555;font-size:13px;margin-top:24px;">${contact ? `Questions? ${escapeHtml(contact)}<br>` : ''}${escapeHtml(note)}</p>`;
 };
 
 // A link written out both as a button and as plain text, so it still works in mail apps that strip buttons.

@@ -48,7 +48,7 @@
 
 <script src="/js/irish-time.js?v=f54854e8"></script>
 <script src="/js/net-retry.js?v=aa6cd5eb"></script>
-<script src="/js/print-letter.js?v=94905a80"></script>
+<script src="/js/print-letter.js?v=a3fad02d"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const rxId = params.get('rxId');
@@ -65,7 +65,7 @@ fetch(url).then((r) => r.json()).then((data) => {
   const reference = 'RX-' + String(p.id).padStart(5, '0');
   document.getElementById('letter').innerHTML = `
     ${L.letterhead(practice)}
-    <h2>Prescription</h2>
+    <h2>${L.esc(L.D(practice).rxTitle || 'Prescription')}</h2>
     ${L.patientFields(b)}
     ${L.field('Seen', L.visitLine(b))}
     ${L.field('Allergies', b.allergies)}
@@ -74,6 +74,7 @@ fetch(url).then((r) => r.json()).then((data) => {
     <div class="field"><label>Medication</label><strong>${L.esc(p.medication)} — ${L.esc(p.dose)}</strong></div>
     ${L.field('Frequency', p.frequency)}${L.field('Duration', p.duration)}${L.field('Quantity', p.quantity)}${L.field('Instructions', p.instructions)}
     ${L.field('Date of issue', L.dateIE(p.issued_at))}
+    ${String(L.D(practice).rxNote || '').trim() ? `<p style="font-style:italic;color:#5d6b6b;">${L.esc(L.D(practice).rxNote)}</p>` : ''}
     ${L.signature(p.doctor_name, p.doctor_reg_number, practice, false, p.signature_image)}
     ${L.footer(practice, reference, p.issued_at)}
   `;

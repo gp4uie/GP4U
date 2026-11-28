@@ -1,11 +1,9 @@
 const db = require('./db');
 const { getService } = require('./services');
 
-const DAYS_AHEAD = 10;
 const SLOT_STEP_MINS = 15;
-// At most this many online patients can book the same 15-minute slot (and never more than the doctors working then).
-// Can be changed with MAX_PATIENTS_PER_SLOT in the hosting settings.
-const MAX_PATIENTS_PER_SLOT = Math.max(1, parseInt(process.env.MAX_PATIENTS_PER_SLOT, 10) || 2);
+// Patients per 15-minute slot, how many days ahead, and minimum notice are set by an admin in Website settings → Booking
+// rules (server/controls.js). Defaults: 2 per slot (or MAX_PATIENTS_PER_SLOT in the hosting settings), 10 days, no notice.
 
 function overlaps(aStart, aEnd, bStart, bEnd) {
   return aStart < bEnd && bStart < aEnd;
@@ -65,6 +63,10 @@ async function getAvailableSlots(serviceKey) {
     perSlot.set(key, (perSlot.get(key) || 0) + 1);
   }
 
+  const rules = await require('./controls').rules();
+  const MAX_PATIENTS_PER_SLOT = rules.maxPerSlot;
+  const DAYS_AHEAD = rules.daysAhead;
+  const earliest = new Date(Date.now() + rules.minNoticeMins * 60000);
   const slots = [];
   const now = new Date();
 
@@ -82,7 +84,7 @@ async function getAvailableSlots(serviceKey) {
       const hour = Math.floor(mins / 60);
       const min = mins % 60;
       const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, min, 0, 0);
-      if (start <= now) continue;
+      if (start <= now || start < earliest) continue;
       const end = new Date(start.getTime() + durationMs);
 
       // Doctors working for this whole 15-minute slot

@@ -51,7 +51,7 @@
 
 <script src="/js/irish-time.js?v=f54854e8"></script>
 <script src="/js/net-retry.js?v=aa6cd5eb"></script>
-<script src="/js/print-letter.js?v=94905a80"></script>
+<script src="/js/print-letter.js?v=a3fad02d"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const docId = params.get('docId');
@@ -64,13 +64,16 @@ const url = (bookingId && token)
 function renderSickCert(f, b, practice, doc) {
   const L = window.PrintLetter;
   const isFitToWork = f.fitForWork === 'fit to return to work';
-  const bodyText = isFitToWork
-    ? `This is to certify that ${L.esc(b.patient_name)} was assessed by me and is fit to return to work from ${L.dateIE(f.dateFrom)}, due to: ${L.esc(f.diagnosis)}.`
-    : `This is to certify that ${L.esc(b.patient_name)} was assessed by me and is ${L.esc(f.fitForWork)} from ${L.dateIE(f.dateFrom)} to ${L.dateIE(f.dateTo)} inclusive, due to: ${L.esc(f.diagnosis)}.`;
-  document.title = (isFitToWork ? 'Fit to Work Certificate' : 'Medical Certificate') + ' — GP4U';
+  const D = L.D(practice);
+  const vars = { patient: b.patient_name, fitness: f.fitForWork, from: L.dateIE(f.dateFrom), to: f.dateTo ? L.dateIE(f.dateTo) : '', reason: f.diagnosis, clinic: practice.name };
+  const bodyText = L.esc(isFitToWork
+    ? L.fillVars(D.fitBody || 'This is to certify that {patient} was assessed by me and is fit to return to work from {from}, due to: {reason}.', vars)
+    : L.fillVars(D.certBody || 'This is to certify that {patient} was assessed by me and is {fitness} from {from} to {to} inclusive, due to: {reason}.', vars));
+  const title = isFitToWork ? (D.fitTitle || 'Fit to Work Certificate') : (D.certTitle || 'Medical Certificate');
+  document.title = title + ' — GP4U';
   return `
     ${L.letterhead(practice)}
-    <h2>${isFitToWork ? 'Fit to Work Certificate' : 'Medical Certificate'}</h2>
+    <h2>${L.esc(title)}</h2>
     ${L.patientFields(b)}
     ${L.field('Seen', L.visitLine(b))}
     <p class="body-text" style="margin-top:18px;">${bodyText}</p>
@@ -89,12 +92,12 @@ function renderReferral(f, b, practice, doc, isAE) {
     <h3>Re: patient details</h3>
     ${L.patientFields(b, true)}
     ${L.field('Seen', L.visitLine(b))}${L.field('Allergies', b.allergies)}${L.field('Current medicines', b.current_medications)}
-    <p style="margin-top:18px;">Dear Colleague,</p>
+    <p style="margin-top:18px;">${L.esc(L.D(practice).referralGreeting || 'Dear Colleague,')}</p>
     <h3>Clinical summary</h3>
     <p class="body-text">${L.esc(f.clinicalSummary)}</p>
     <h3>Reason for referral</h3>
     <p class="body-text">${L.esc(f.reasonForReferral)}</p>
-    <p>Thank you for seeing this patient. Please reply to ${L.esc([practice.email, practice.phone].filter(Boolean).join(' or ') || practice.name)}.</p>
+    <p>${L.esc(L.fillVars(L.D(practice).referralClosing || 'Thank you for seeing this patient. Please reply to {contact}.', { contact: [practice.email, practice.phone].filter(Boolean).join(' or ') || practice.name, clinic: practice.name }))}</p>
     ${L.signature(doc.doctor_name, doc.doctor_reg_number, practice, true, doc.signature_image)}
     ${L.footer(practice, 'REF-' + String(doc.id).padStart(5, '0'), doc.created_at)}
   `;

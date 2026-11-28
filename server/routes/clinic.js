@@ -92,17 +92,7 @@ router.post('/register-patient', formLimiter.limit('register'), async (req, res)
     // Neither email contains any health information.
     const practiceInfo = await getPractice();
     const practice = practiceInfo.name;
-    try {
-      await mailer.sendMail({
-        to: email,
-        subject: `We've received your registration — ${practice}`,
-        html: `${emailHeader(practiceInfo)}<p>Hi ${esc(fullName)},</p>
-          <p>Thank you for registering with ${esc(practice)}. We've received your details${familyMembers.length ? ' (including your family members)' : ''} and our team will review them and be in touch.</p>
-          <p>Your reference is <strong>${id}</strong>.</p>${emailFooter(practiceInfo)}`,
-      });
-    } catch (err) {
-      console.log('Registration confirmation email not sent:', err.message);
-    }
+    await require('../patientEmails').sendPatientEmail('registrationReceived', { to: email, patient: fullName, vars: { ref: id } });
     if (process.env.DOCTOR_EMAIL) {
       try {
         await mailer.sendMail({
