@@ -169,7 +169,12 @@ router.post('/bookings', formLimiter.limit('booking', 30), async (req, res) => {
 
     const service = await getService(serviceType);
     if (!service) return res.status(400).json({ error: 'Unknown service type' });
-    const pharmacyRequired = isRxService(serviceType);
+    // Every online booking except a sick cert needs the patient's pharmacy: picked from the directory, or typed with
+    // "my pharmacy isn't in the list" ticked.
+    const pharmacyRequired = serviceType !== 'sick_cert';
+    if (pharmacyRequired && !pharmacy && !(req.body.pharmacyNotListed && pharmacyName.length >= 5)) {
+      return res.status(400).json({ error: 'Please pick your pharmacy from the list (or tick "My pharmacy isn\'t in the list" and type its name and town).' });
+    }
     const addressRequired = serviceType === 'sick_cert';
     const rxRequest = isRxService(serviceType);
     if (

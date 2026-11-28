@@ -371,13 +371,9 @@ function chooseService(key) {
   } else {
     pharmacyRow.style.display = 'block';
     pharmacyNotice.style.display = 'block';
-    if (isRxService) {
-      pharmacyInput.required = true;
-      pharmacyLabel.innerHTML = 'Your regular pharmacy\'s name <span style="color:#c0392b;">*</span>';
-    } else {
-      pharmacyInput.required = false;
-      pharmacyLabel.textContent = "Your regular pharmacy's name (if your GP prescribes anything)";
-    }
+    // Every online consultation needs the patient's pharmacy, chosen from the list (or typed, if not listed).
+    pharmacyInput.required = true;
+    pharmacyLabel.innerHTML = 'Your pharmacy <span style="color:#c0392b;">*</span> <span style="font-weight:400;color:var(--ink-500);">— search and pick it from the list</span>';
   }
 
   document.getElementById('symptomsDurationRow').style.display = isRxService ? 'none' : 'block';
@@ -424,8 +420,23 @@ function checkPhotos() {
   return '';
 }
 
+// The pharmacy must be picked from the search list — or, if it isn't listed, typed with the "not in the list" box ticked.
+function checkPharmacyChoice() {
+  const input = document.getElementById('pharmacyInput');
+  const row = document.getElementById('pharmacyRow');
+  input.setCustomValidity('');
+  if (!row || row.style.display === 'none') return;
+  const picked = document.getElementById('pharmacyIdInput').value;
+  const notListed = document.getElementById('pharmacyNotListed').checked;
+  if (picked) return;
+  if (!input.value.trim()) input.setCustomValidity('Please search for your pharmacy and pick it from the list.');
+  else if (!notListed) input.setCustomValidity('Please pick your pharmacy from the list that appears as you type. If it isn\'t listed, tick "My pharmacy isn\'t in the list".');
+  else if (input.value.trim().length < 5) input.setCustomValidity('Please type the pharmacy\'s name and town.');
+}
+
 function goToStep3FromForm() {
   const form = document.getElementById('intakeForm');
+  checkPharmacyChoice();
   if (!form.reportValidity()) return;
   const photoProblem = checkPhotos();
   document.getElementById('photoError').textContent = photoProblem;
@@ -713,3 +724,5 @@ fetch('/api/services').then((r) => { if (!r.ok) throw new Error('services'); ret
 
 // Pharmacy search (Irish pharmacies from the PSI register) on the pharmacy box.
 if (window.PharmacySearch) window.PharmacySearch.attach(document.getElementById('pharmacyInput'), document.getElementById('pharmacyIdInput'));
+// Clear the pharmacy message as soon as the patient picks one, types again or ticks "not in the list".
+['pharmacyInput', 'pharmacyNotListed'].forEach((id) => { const el = document.getElementById(id); if (el) ['input', 'change'].forEach((ev) => el.addEventListener(ev, () => document.getElementById('pharmacyInput').setCustomValidity(''))); });
