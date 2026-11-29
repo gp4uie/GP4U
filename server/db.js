@@ -319,6 +319,11 @@ async function initSchema() {
   await ensureColumn('bookings', 'rx_status', 'VARCHAR(16) NULL');
   // The pharmacy picked from the directory search (server/pharmacies.js); pharmacy_name keeps the text shown.
   await ensureColumn('bookings', 'pharmacy_id', 'VARCHAR(20) NULL');
+  // Where the booking came from (utm_* tags from the advert/post link) — counted in aggregate in Admin → Analytics.
+  await ensureColumn('bookings', 'utm_source', 'VARCHAR(60) NULL');
+  await ensureColumn('bookings', 'utm_medium', 'VARCHAR(60) NULL');
+  await ensureColumn('bookings', 'utm_campaign', 'VARCHAR(60) NULL');
+  await ensureColumn('bookings', 'utm_content', 'VARCHAR(60) NULL');
   // Manual refunds (button after declining a prescription request) — see server/refunds.js.
   await ensureColumn('bookings', 'refunded_at', 'DATETIME NULL');
   await ensureColumn('bookings', 'refund_cents', 'INT NULL');

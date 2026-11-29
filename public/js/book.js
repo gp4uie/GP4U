@@ -656,6 +656,7 @@ async function submitBooking() {
         slotStart: selectedSlot ? selectedSlot.start : '',
         slotEnd: selectedSlot ? selectedSlot.end : '',
         voucherCode: appliedVoucher ? appliedVoucher.code : '',
+        campaign: bookingCampaignTags(),
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -726,3 +727,14 @@ fetch('/api/services').then((r) => { if (!r.ok) throw new Error('services'); ret
 if (window.PharmacySearch) window.PharmacySearch.attach(document.getElementById('pharmacyInput'), document.getElementById('pharmacyIdInput'));
 // Clear the pharmacy message as soon as the patient picks one, types again or ticks "not in the list".
 ['pharmacyInput', 'pharmacyNotListed'].forEach((id) => { const el = document.getElementById(id); if (el) ['input', 'change'].forEach((ev) => el.addEventListener(ev, () => document.getElementById('pharmacyInput').setCustomValidity(''))); });
+
+// The advert or post this visit came from (utm_* tags in the booking page's address), counted in Admin → Analytics.
+function bookingCampaignTags() {
+  const q = new URLSearchParams(location.search);
+  const out = {};
+  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach((k) => {
+    const v = (q.get(k) || '').toLowerCase().slice(0, 60);
+    if (/^[a-z0-9_.-]+$/.test(v)) out[k.slice(4)] = v;
+  });
+  return out;
+}

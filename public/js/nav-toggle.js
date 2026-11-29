@@ -69,3 +69,25 @@
     io.observe(el);
   });
 })();
+
+// Campaign tags (utm_source etc.) in the address this page was opened with are added to the booking links on this page, so a
+// booking can be counted against the advert or post it came from. Nothing is stored on the device; only these four tags,
+// limited to letters, numbers and - _ . (no health information).
+(function () {
+  const q = new URLSearchParams(location.search);
+  const keep = new URLSearchParams();
+  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach((k) => {
+    const v = (q.get(k) || '').toLowerCase().slice(0, 60);
+    if (/^[a-z0-9_.-]+$/.test(v)) keep.set(k, v);
+  });
+  if (![...keep.keys()].length) return;
+  const tagLink = (a) => {
+    const href = a.getAttribute('href') || '';
+    if (!/^\/book(\.html|\/)/.test(href) || /[?&]utm_/.test(href)) return;
+    const [base, hash] = href.split('#');
+    a.setAttribute('href', base + (base.includes('?') ? '&' : '?') + keep.toString() + (hash ? '#' + hash : ''));
+  };
+  document.querySelectorAll('a[href]').forEach(tagLink);
+  // links added later (e.g. the service cards) get the tags at the moment they're clicked
+  document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) tagLink(a); }, true);
+})();

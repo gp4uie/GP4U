@@ -150,6 +150,10 @@ async function loadAnalytics() {
   document.getElementById('serviceBreakdownBody').innerHTML = data.serviceBreakdown.map((s) => `
     <tr><td>${pEsc(svcLabel(s.service_type))}</td><td>${s.n}</td><td>${euro(s.cents)}</td></tr>
   `).join('') || '<tr><td colspan="3">No bookings yet.</td></tr>';
+
+  document.getElementById('bookingSourcesBody').innerHTML = (data.bookingSources || []).map((s) => `
+    <tr><td>${s.source ? pEsc(s.source) : '<span style="color:var(--ink-500);">Direct / no tag</span>'}</td><td>${pEsc(s.medium)}</td><td>${pEsc(s.campaign)}</td><td>${s.n}</td><td>${euro(s.cents)}</td></tr>
+  `).join('') || '<tr><td colspan="5">No online bookings in the last 90 days.</td></tr>';
 }
 
 // --- Doctors ---

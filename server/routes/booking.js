@@ -230,6 +230,13 @@ router.post('/bookings', formLimiter.limit('booking', 30), async (req, res) => {
       db.encrypt(safetyAnswers),
       slotStartSql, slotEndSql, amountCents, voucher ? voucher.code : null, voucher ? voucher.discountCents : 0, rxRequest ? 'requested' : null]);
 
+    // Campaign tags (letters, numbers, - _ . only) for the "where bookings came from" table in Admin → Analytics.
+    const tag = (v) => { const s = String(v || '').toLowerCase().slice(0, 60); return /^[a-z0-9_.-]+$/.test(s) ? s : null; };
+    const camp = (req.body && typeof req.body.campaign === 'object' && req.body.campaign) || {};
+    if (tag(camp.source)) {
+      await db.run('UPDATE bookings SET utm_source = ?, utm_medium = ?, utm_campaign = ?, utm_content = ? WHERE id = ?', [tag(camp.source), tag(camp.medium), tag(camp.campaign), tag(camp.content), id]);
+    }
+
     await upsertPatient({ email: patientEmail, name: patientName, dob: patientDob, phone: patientPhone, address: patientAddress || '' });
 
     if (amountCents === 0) {
