@@ -118,6 +118,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api', contentRoutes);
 app.use('/api', siteRoutes);
 app.use('/api', controlRoutes);
+app.use('/api', require('./routes/gps'));
 app.use('/api', marketingRoutes);
 app.use(seo.notFound);
 
@@ -139,6 +140,8 @@ db.initSchema()
   .then(async () => {
     // Irish pharmacy directory (booking form search). Loaded from the PSI register on first start.
     try { await require('./pharmacies').ensureSchema(); } catch (err) { console.error('Pharmacy directory not ready:', err.message); }
+    // Patients' regular GPs + summary letters to them (server/gps.js).
+    try { await require('./gps').ensureSchema(); } catch (err) { console.error('GP directory not ready:', err.message); }
     if (!envSecretOk) {
       sessionKeys[0] = await db.getOrCreateSecret('session_secret');
       app.locals.sessionKeySource = 'database';

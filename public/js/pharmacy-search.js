@@ -18,7 +18,10 @@
     document.head.appendChild(st);
   }
 
-  function attach(input, hidden) {
+  // opts (optional, for other directories, e.g. GP practices): endpoint, notFound(q), foot, onPick(p).
+  function attach(input, hidden, opts) {
+    opts = opts || {};
+    const endpoint = opts.endpoint || '/api/pharmacies/search';
     if (!input || input.dataset.phs) return;
     input.dataset.phs = '1';
     input.setAttribute('autocomplete', 'off');
@@ -41,6 +44,7 @@
       input.value = [p.name, p.town].filter(Boolean).join(', ');
       if (hidden) hidden.value = p.id;
       picked.textContent = '✓ ' + p.address + (p.eircode ? ' · ' + p.eircode : '');
+      if (opts.onPick) opts.onPick(p);
       picked.hidden = false;
       close();
       input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -49,8 +53,8 @@
       const q = input.value.trim();
       list.innerHTML = (results.length
         ? results.map((p, i) => `<button type="button" class="phs-item${i === active ? ' is-active' : ''}" role="option" data-i="${i}"><strong>${esc(p.name)}</strong><span>${esc(p.address)}${p.eircode ? ' · ' + esc(p.eircode) : ''}</span></button>`).join('')
-        : `<div class="phs-foot" style="border:0;">No pharmacy found for “${esc(q)}”. Try the town or Eircode — or just type the pharmacy's name and town.</div>`)
-        + '<div class="phs-foot">Not listed? Keep typing the name and town. · Pharmacy list © Pharmaceutical Society of Ireland</div>';
+        : `<div class="phs-foot" style="border:0;">${opts.notFound ? opts.notFound(esc(q)) : `No pharmacy found for “${esc(q)}”. Try the town or Eircode — or just type the pharmacy's name and town.`}</div>`)
+        + `<div class="phs-foot">${opts.foot || 'Not listed? Keep typing the name and town. · Pharmacy list © Pharmaceutical Society of Ireland'}</div>`;
       list.hidden = false;
       input.setAttribute('aria-expanded', 'true');
     }
@@ -60,7 +64,7 @@
       if (q === lastQ && !list.hidden) return;
       lastQ = q;
       try {
-        const r = await fetch('/api/pharmacies/search?q=' + encodeURIComponent(q));
+        const r = await fetch(endpoint + (endpoint.includes('?') ? '&' : '?') + 'q=' + encodeURIComponent(q));
         const data = r.ok ? await r.json() : [];
         if (input.value.trim() !== q) return; // typed on meanwhile
         results = Array.isArray(data) ? data : []; active = -1;
@@ -69,6 +73,7 @@
     }
     input.addEventListener('input', () => {
       if (hidden) hidden.value = ''; // typed again: no longer the picked pharmacy
+      if (opts.onType) opts.onType();
       picked.hidden = true;
       clearTimeout(timer); timer = setTimeout(lookup, 200);
     });

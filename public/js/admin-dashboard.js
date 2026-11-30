@@ -35,7 +35,7 @@ document.getElementById('logoutLink').addEventListener('click', async (e) => {
 
 function showAdminTab(tab) {
   activeAdminTab = tab;
-  ['analytics', 'doctors', 'reception', 'account', 'patients', 'vouchers', 'pharmacies', 'rx', 'accesslog', 'messages'].forEach((t) => {
+  ['analytics', 'doctors', 'reception', 'account', 'patients', 'vouchers', 'pharmacies', 'gpletters', 'gps', 'rx', 'accesslog', 'messages'].forEach((t) => {
     document.getElementById('tab_' + t).style.display = t === tab ? 'block' : 'none';
     document.getElementById('tabBtn_' + t).classList.toggle('active', t === tab);
   });
@@ -46,6 +46,8 @@ function showAdminTab(tab) {
   if (tab === 'patients') loadPatients();
   if (tab === 'vouchers') loadVouchers();
   if (tab === 'pharmacies' && window.loadPharmacies) window.loadPharmacies();
+  if (tab === 'gpletters' && window.loadGpLetters) window.loadGpLetters();
+  if (tab === 'gps' && window.loadGpDirectory) window.loadGpDirectory();
   if (tab === 'rx') { loadAdminPrescriptions(); loadAdminSummaries(); }
   if (tab === 'accesslog') loadAccessLog();
   if (tab === 'messages') { loadStaffDirectory(); loadStaffMessages(); }
@@ -309,6 +311,7 @@ async function openPatientSummary(email) {
   `).join('') || '<p style="color:var(--ink-500);">No consultation history yet.</p>';
 
   document.getElementById('sendSummaryMsg').textContent = '';
+  if (window.GpLetter) window.GpLetter.mount(document.getElementById('adminGpLetterBox'), { role: 'admin', patientEmail: email, open: true });
   document.getElementById('patientSummary').style.display = 'block';
   document.getElementById('patientSummary').scrollIntoView({ behavior: 'smooth' });
 }

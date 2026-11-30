@@ -205,4 +205,67 @@ function generatePrescriptionPdf({ rx, booking, practice, signature: sigImage })
   });
 }
 
-module.exports = { generateSickCertPdf, generateReferralPdf, generatePrescriptionPdf };
+// Consultation summary letter to the patient's own GP (server/gpLetters.js): one consultation or the patient's history.
+function generateGpSummaryPdf({ practice, reference, toName, toAddress, note, sender, patient, visits, scope }) {
+  const issued = new Date();
+  return pdfBufferFrom(practice, reference || 'GPL-PREVIEW', issued, (doc) => {
+    const W = doc.page.width - 100;
+    const keep = (h) => { if (doc.y + h > doc.page.height - doc.page.margins.bottom) doc.addPage(); };
+    doc.font('Helvetica').fontSize(10).fillColor(GREY).text(dateIE(issued));
+    doc.moveDown(0.6);
+    row(doc, 'To', [toName || 'The patient\'s GP', toAddress].filter(Boolean).join('\n'));
+    doc.moveDown(0.3);
+    doc.font('Helvetica-Bold').fontSize(16).fillColor(TEAL).text(scope === 'history' ? 'Summary of consultations' : 'Consultation summary', 50);
+    doc.moveDown(0.5);
+    row(doc, 'Patient', patient.name);
+    row(doc, 'Date of birth', patient.dob ? dobIE(patient.dob) : '');
+    row(doc, 'Address', patient.address);
+    row(doc, 'Phone', patient.phone);
+    row(doc, 'Allergies', patient.allergies || 'None recorded');
+    row(doc, 'Medication', patient.medications);
+    row(doc, 'Conditions', patient.conditions);
+    doc.moveDown(0.6);
+    doc.font('Helvetica').fontSize(11).fillColor(INK).text(`Dear ${/^dr\.?\s/i.test(toName || '') ? toName : 'Colleague'},`, 50, doc.y, { width: W });
+    doc.moveDown(0.4);
+    doc.text(`Your patient had ${visits.length > 1 ? `${visits.length} consultations` : 'a consultation'} with ${practice.name} (online GP service). With the patient's agreement, please find a summary below for your records.`, { width: W, lineGap: 3 });
+    if (String(note || '').trim()) {
+      doc.moveDown(0.6);
+      doc.font('Helvetica-Bold').fontSize(11).text('Note', { width: W });
+      doc.font('Helvetica').fontSize(11).text(note, { width: W, lineGap: 3 });
+    }
+    visits.forEach((v) => {
+      doc.moveDown(0.8);
+      keep(90);
+      const y = doc.y;
+      doc.strokeColor('#d9d2c3').lineWidth(0.6).moveTo(50, y).lineTo(50 + W, y).stroke();
+      doc.moveDown(0.5);
+      doc.font('Helvetica-Bold').fontSize(12.5).fillColor(TEAL).text(`${dateIE(v.date)} — ${v.service}`, 50, doc.y, { width: W });
+      if (v.doctors.length) doc.font('Helvetica').fontSize(9.5).fillColor(GREY).text(`Seen by ${v.doctors.join(', ')}`, { width: W });
+      doc.fillColor(INK);
+      doc.moveDown(0.3);
+      row(doc, 'Reason', v.reason);
+      row(doc, 'Duration', v.duration);
+      row(doc, 'Outcome', v.rxRequest);
+      const list = (label, items) => {
+        if (!items.length) return;
+        keep(40);
+        doc.font('Helvetica-Bold').fontSize(9).fillColor(GREY).text(label.toUpperCase(), 50, doc.y + 2, { width: W });
+        doc.font('Helvetica').fontSize(11).fillColor(INK);
+        items.forEach((t) => doc.text(`•  ${t}`, 58, doc.y, { width: W - 8, lineGap: 2 }));
+        doc.x = 50; doc.moveDown(0.35);
+      };
+      list('Clinical notes', v.notes);
+      list('Medication issued', v.prescriptions.length ? v.prescriptions : ['None']);
+      list('Certificates / referrals', v.documents);
+    });
+    doc.moveDown(1);
+    keep(120);
+    doc.font('Helvetica').fontSize(11).fillColor(INK).text(`Please contact us if you need anything further${practice.email || practice.phone ? ` (${[practice.email, practice.phone].filter(Boolean).join(' · ')})` : ''}.`, 50, doc.y, { width: W, lineGap: 3 });
+    doc.moveDown(0.6);
+    doc.text(D(practice).signOff || 'Yours sincerely,');
+    if (sender && sender.role === 'doctor') signature(doc, sender.name, sender.reg, practice, sender.signature);
+    else { doc.moveDown(1.2); doc.font('Helvetica-Bold').fontSize(11).text(sender ? sender.name : practice.name); doc.font('Helvetica').fontSize(10).fillColor(GREY).text(`On behalf of ${practice.name}`); doc.fillColor(INK); }
+  });
+}
+
+module.exports = { generateSickCertPdf, generateReferralPdf, generatePrescriptionPdf, generateGpSummaryPdf };

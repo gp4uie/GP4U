@@ -237,6 +237,19 @@ router.post('/bookings', formLimiter.limit('booking', 30), async (req, res) => {
       await db.run('UPDATE bookings SET utm_source = ?, utm_medium = ?, utm_campaign = ?, utm_content = ? WHERE id = ?', [tag(camp.source), tag(camp.medium), tag(camp.campaign), tag(camp.content), id]);
     }
 
+    // The patient's regular GP (optional): picked from the GP directory, or typed (kept for the team to check), and
+    // whether they want a summary of this consultation sent to that GP. Never stops the booking.
+    try {
+      const GPS = require('../gps');
+      let gp = req.body.gpId ? await GPS.get(req.body.gpId) : null;
+      if (gp && !gp.verified) gp = null;
+      const typed = String(req.body.gpName || '').trim().slice(0, 255);
+      const gpId = gp ? gp.id : (typed.length >= 3 ? await GPS.addFromPatient(typed) : null);
+      if (gpId || typed) {
+        await db.run('UPDATE bookings SET gp_practice_id = ?, gp_name = ?, gp_consent = ? WHERE id = ?', [gpId, gp ? GPS.label(gp) : typed, req.body.gpConsent ? 1 : 0, id]);
+      }
+    } catch (gpErr) { console.error('GP details not saved for booking', id, gpErr.message); }
+
     await upsertPatient({ email: patientEmail, name: patientName, dob: patientDob, phone: patientPhone, address: patientAddress || '' });
 
     if (amountCents === 0) {

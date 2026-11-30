@@ -153,6 +153,7 @@
         </div>
         <div class="form-row"><label id="addressLabel" for="addressInput">Home address</label><input name="patientAddress" id="addressInput" placeholder="Needed for sick certs / referral letters if you need one"></div>
         <div class="form-row" id="pharmacyRow"><label id="pharmacyLabel" for="pharmacyInput">Your regular pharmacy's name <span style="color:#c0392b;">*</span></label><input name="pharmacyName" id="pharmacyInput" placeholder="Start typing the pharmacy's name, town or Eircode"><input type="hidden" name="pharmacyId" id="pharmacyIdInput"><label class="check-line" style="margin-top:8px;font-size:0.9rem;"><input type="checkbox" name="pharmacyNotListed" id="pharmacyNotListed" value="1"> My pharmacy isn't in the list — I've typed its name and town</label></div>
+        <div class="form-row" id="gpRow"><label for="gpInput">Your regular GP <span style="font-weight:400;color:var(--ink-500);">— optional</span></label><input name="gpName" id="gpInput" maxlength="255" placeholder="Start typing your GP's name, practice or town"><input type="hidden" name="gpId" id="gpIdInput"><small style="display:block;color:var(--ink-500);margin-top:4px;">Not listed? Just type the practice name and town.</small><label class="check-line" id="gpConsentLine" style="margin-top:8px;font-size:0.9rem;" hidden><input type="checkbox" name="gpConsent" id="gpConsentInput" value="1"> Please send a summary of this consultation to my GP, so my records stay up to date</label></div>
         <div class="form-row"><label for="reasonInput"><span id="reasonLabelText">What would you like to discuss with the GP?</span> <span style="color:#c0392b;">*</span></label><textarea required name="reason" id="reasonInput" placeholder="Please describe your symptoms or the reason for this consultation"></textarea></div>
         <div class="form-grid">
           <div class="form-row" id="symptomsDurationRow"><label id="symptomsDurationLabel" for="symptomsDurationInput">How long have you had these symptoms?</label><input name="symptomsDuration" id="symptomsDurationInput" placeholder="e.g. 3 days"></div>
@@ -294,8 +295,8 @@
 
 <script src="/js/irish-time.js?v=f54854e8"></script>
 <script src="/js/questionnaires.js?v=d2ce8a6e"></script>
-<script src="/js/pharmacy-search.js?v=392c040e"></script>
-<script src="/js/book.js?v=cb11fbb6"></script>
+<script src="/js/pharmacy-search.js?v=fd806d58"></script>
+<script src="/js/book.js?v=b0a53f69"></script>
 <script src="/api/site-settings.js"></script>
 <script src="/js/clinic.js?v=dd645959"></script>
 <script src="/js/consent.js?v=c0bcdc2c"></script>

@@ -850,6 +850,7 @@ async function openBooking(id, listKey, keepTab) {
     ${dRow('Additional details', b.extra_details)}
     ${walk && !b.pharmacy ? '' : dRow('Pharmacy', b.pharmacy_name)}
     ${b.pharmacy ? `<p style="margin-top:-6px;color:var(--ink-500);font-size:0.9rem;">${esc(b.pharmacy.address)}<br>Healthmail: ${b.pharmacy.healthmail ? `<strong>${esc(b.pharmacy.healthmail)}</strong>` : 'not on file — admin can add it in Admin → Pharmacies'}</p>` : ''}
+    ${b.gp_name ? `<p><strong>Regular GP:</strong> ${esc(b.gp_name)}${b.gp_consent ? ' <span class="badge">wants summary sent to GP</span>' : ''}</p>` : ''}
     ${b.safety_answers ? `<p><strong>Safety questionnaire:</strong><br>${esc(b.safety_answers).replace(/\n/g, '<br>')}</p>` : ''}`;
 
   // Video / audio calls and patient messaging only make sense for online consultations.
@@ -904,6 +905,14 @@ async function openBooking(id, listKey, keepTab) {
     window.open(audioCallUrl, 'gp4u-audio-call', 'width=480,height=640');
   };
   if (!isSameBooking) { document.getElementById('rxPharmacy').value = b.pharmacy_name || ''; document.getElementById('rxPharmacyId').value = b.pharmacy_id || ''; }
+  // Summary letter to the patient's own GP (public/js/gp-letter.js) — not re-drawn on the background refresh, so a
+  // letter being written isn't lost.
+  const gpBox = document.getElementById('gpLetterBox');
+  if (gpBox && window.GpLetter && (!isSameBooking || !gpBox.dataset.booking || gpBox.dataset.booking !== id)) {
+    gpBox.dataset.booking = id;
+    gpBox.hidden = b.status === 'pending_payment';
+    if (!gpBox.hidden) window.GpLetter.mount(gpBox, { role: 'doctor', bookingId: id });
+  }
   renderAttachments(data.attachments);
   renderAllergyBanner(b, pp);
   renderPreviousConsultations(previous, summary);

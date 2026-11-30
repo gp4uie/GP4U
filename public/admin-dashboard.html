@@ -40,6 +40,8 @@
     <button class="tab-btn" id="tabBtn_patients" onclick="showAdminTab('patients')">Patients</button>
     <button class="tab-btn" id="tabBtn_vouchers" onclick="showAdminTab('vouchers')">Vouchers</button>
     <button class="tab-btn" id="tabBtn_pharmacies" onclick="showAdminTab('pharmacies')">Pharmacies</button>
+    <button class="tab-btn" id="tabBtn_gpletters" onclick="showAdminTab('gpletters')">GP Letters</button>
+    <button class="tab-btn" id="tabBtn_gps" onclick="showAdminTab('gps')">GP Directory</button>
     <button class="tab-btn" id="tabBtn_rx" onclick="showAdminTab('rx')">Prescriptions &amp; Summaries</button>
     <button class="tab-btn" id="tabBtn_accesslog" onclick="showAdminTab('accesslog')">Access Log</button>
     <button class="tab-btn" id="tabBtn_messages" onclick="showAdminTab('messages')">Team Messages</button>
@@ -309,12 +311,42 @@
       <p id="patientLastSend" style="color:var(--ink-500);"></p>
       <div id="patientConsultations"></div>
 
-      <h3 style="margin-top:24px;">Send Summary to GP</h3>
-      <div class="form-row" style="max-width:400px;"><label>GP's email address</label><input type="email" id="sendToGpEmail"></div>
-      <button class="btn btn-primary" onclick="sendPatientSummary()">Send Summary</button>
-      <button class="btn btn-secondary" onclick="closePatientSummary()">Close</button>
+      <div class="card" id="adminGpLetterBox" style="margin-top:24px;"></div>
       <p id="sendSummaryMsg" style="color:#c0392b;"></p>
+      <button class="btn btn-secondary" style="margin-top:12px;" onclick="closePatientSummary()">Close</button>
     </div>
+  </div>
+
+  <div id="tab_gpletters" style="display:none;">
+    <h1>GP Letters</h1>
+    <p style="color:var(--ink-500);">Consultation summaries sent to patients' own GPs — by doctors from the chart, or by admin here. Patients can name their GP and ask for a summary when they book.</p>
+    <p id="gplStats" style="font-weight:600;"></p>
+    <h3 style="margin-top:20px;">Waiting to be sent</h3>
+    <p style="color:var(--ink-500);font-size:0.9rem;margin-top:-6px;">The patient asked for a summary to go to their GP, and none has been sent for that consultation yet.</p>
+    <div class="table-scroll"><table class="bookings-table"><thead><tr><th>Consultation</th><th>Patient</th><th>Patient's GP</th><th>Status</th><th></th></tr></thead><tbody id="gplWaitingBody"></tbody></table></div>
+    <div class="card" id="gplSendBox" hidden style="margin-top:16px;"></div>
+    <h3 style="margin-top:28px;">Sent letters</h3>
+    <div class="table-scroll"><table class="bookings-table"><thead><tr><th>Sent</th><th>Patient</th><th>To</th><th>What</th><th>By</th><th>Status</th><th></th></tr></thead><tbody id="gplSentBody"></tbody></table></div>
+    <div class="card" id="gplViewBox" hidden style="margin-top:16px;"></div>
+  </div>
+
+  <div id="tab_gps" style="display:none;">
+    <h1>GP Directory</h1>
+    <p style="color:var(--ink-500);">Patients pick their regular GP from this list when booking (names and addresses only). <strong>Email / Healthmail addresses are only shown to admins and doctors.</strong> There is no public download of Irish GP practices with email addresses, so the list grows as you add practices, upload a spreadsheet, or check GPs typed in by patients.</p>
+    <p id="gpsStats" style="font-weight:600;"></p>
+    <div class="form-grid" style="align-items:end;">
+      <div class="form-row"><label for="gpsSearch">Search</label><input id="gpsSearch" placeholder="Practice, GP, town, Eircode or email"></div>
+      <div class="form-row"><label for="gpsFilter">Show</label><select id="gpsFilter"><option value="">All GPs</option><option value="tocheck">Added by patients — to check</option><option value="noemail">No email yet</option></select></div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px;">
+      <button class="btn btn-primary" id="gpsAddBtn">+ Add a GP practice</button>
+      <label class="btn btn-secondary" style="cursor:pointer;">Upload list (Excel / CSV)<input type="file" id="gpsFile" accept=".xlsx,.csv" hidden></label>
+    </div>
+    <small class="ed-hint" style="display:block;margin-bottom:10px;">Spreadsheet headings can be: Practice, GP(s), Address, Town, County, Eircode, Phone, Email (or Healthmail). Practices already listed are updated, not duplicated.</small>
+    <p id="gpsMsg"></p>
+    <div class="card" id="gpsEditBox" hidden style="margin-bottom:14px;"></div>
+    <div class="table-scroll"><table class="bookings-table"><thead><tr><th>Practice</th><th>Address</th><th>Email / Healthmail</th><th>Patients</th><th></th></tr></thead><tbody id="gpsBody"></tbody></table></div>
+    <p id="gpsPager" style="margin-top:10px;"></p>
   </div>
 
   <div id="tab_rx" style="display:none;">
@@ -367,8 +399,11 @@
 <script src="/js/irish-time.js?v=f54854e8"></script>
 <script src="/js/net-retry.js?v=aa6cd5eb"></script>
 <script src="/js/availability-editor.js?v=9f9178f4"></script>
-<script src="/js/admin-dashboard.js?v=e5a5385c"></script>
+<script src="/js/admin-dashboard.js?v=e745a3a2"></script>
 <script src="/js/admin-pharmacies.js?v=2a6b4ef5"></script>
+<script src="/js/pharmacy-search.js?v=fd806d58"></script>
+<script src="/js/gp-letter.js?v=66944a6e"></script>
+<script src="/js/admin-gp.js?v=43846f30"></script>
 <script src="/js/nav-toggle.js?v=ab3e23bb"></script>
 </body>
 </html>

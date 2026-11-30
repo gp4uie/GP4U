@@ -725,6 +725,22 @@ fetch('/api/services').then((r) => { if (!r.ok) throw new Error('services'); ret
 
 // Pharmacy search (Irish pharmacies from the PSI register) on the pharmacy box.
 if (window.PharmacySearch) window.PharmacySearch.attach(document.getElementById('pharmacyInput'), document.getElementById('pharmacyIdInput'));
+// The patient's regular GP (optional), from the GP directory; the "send a summary to my GP" tick shows once one is named.
+(function () {
+  const gpInput = document.getElementById('gpInput');
+  if (!gpInput) return;
+  const showConsent = () => { document.getElementById('gpConsentLine').hidden = gpInput.value.trim().length < 3; };
+  if (window.PharmacySearch) {
+    window.PharmacySearch.attach(gpInput, document.getElementById('gpIdInput'), {
+      endpoint: '/api/gps/search',
+      notFound: (q) => `“${q}” isn't in our list yet — just type your GP's name or practice and town.`,
+      foot: 'Not listed? Keep typing the practice name and town.',
+      onPick: showConsent,
+    });
+  }
+  gpInput.addEventListener('input', showConsent);
+  gpInput.addEventListener('change', showConsent);
+})();
 // Clear the pharmacy message as soon as the patient picks one, types again or ticks "not in the list".
 ['pharmacyInput', 'pharmacyNotListed'].forEach((id) => { const el = document.getElementById(id); if (el) ['input', 'change'].forEach((ev) => el.addEventListener(ev, () => document.getElementById('pharmacyInput').setCustomValidity(''))); });
 
