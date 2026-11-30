@@ -206,6 +206,12 @@ const PAGES = [
       description: 'Choose how to see a GP4U doctor: an online GP consultation from home, or the walk-in clinic in Newbridge, Co. Kildare.',
     },
   },
+  // Paid-ads landing page (Google/Meta): video and phone GP only — noindex, not in the sitemap or menus.
+  {
+    url: '/see-a-gp/', file: 'see-a-gp.html', crumb: 'See a GP online', parent: '/', index: false, image: SOCIAL,
+    title: 'See a GP Online Today | Video & Phone GP | GP4U',
+    description: 'Speak to an Irish-registered GP by video or phone, 7 days a week. Book in minutes, price shown before you pay.',
+  },
   {
     url: '/book.html', file: 'book.html', crumb: 'Book online', parent: '/online-gp/', index: false, keepUrl: true, image: SOCIAL,
     title: 'Book an Online GP Consultation | GP4U',
