@@ -106,7 +106,7 @@ const PAGES = [
   {
     url: '/', file: 'index.html', crumb: 'Home', priority: 1.0, changefreq: 'weekly', image: SOCIAL,
     title: 'GP4U | See a GP Online in Ireland — One tap. Real care.',
-    description: 'See an Irish-registered GP online by video or phone, from anywhere in Ireland, 7 days a week. Our new walk-in GP clinic in Newbridge, Co. Kildare is opening soon.',
+    description: 'See an Irish-registered GP online by video or phone, from anywhere in Ireland, 7 days a week. Book in minutes, clear prices upfront, prescriptions sent to your pharmacy where appropriate.',
     whenOpen: {
       title: 'GP4U | Online GP & Walk-In GP Clinic in Newbridge, Kildare',
       description: 'Online GP consultations across Ireland, and a walk-in GP clinic in Newbridge, Co. Kildare — no appointment needed. Ongoing family GP care too.',
