@@ -20,6 +20,8 @@ router.get('/site-settings.js', async (req, res) => {
     ga4: id(process.env.GA4_MEASUREMENT_ID, /^G-[A-Z0-9]{4,20}$/),
     meta: id(process.env.META_PIXEL_ID, /^\d{6,20}$/),
     tiktok: id(process.env.TIKTOK_PIXEL_ID, /^[A-Z0-9]{10,30}$/),
+    // Google Ads "GP4U booking confirmed" conversion (AW-<id>/<label>); a public tag, not a secret.
+    gads: id(process.env.GOOGLE_ADS_CONVERSION || 'AW-18604918190/NvAKCKfd5cMdEK6LwqdF', /^AW-\d{6,15}\/[\w-]{6,40}$/),
   } };
   // keep the script safe to embed: no raw < and no line-separator characters
   const LS = String.fromCharCode(0x2028); const PS = String.fromCharCode(0x2029);

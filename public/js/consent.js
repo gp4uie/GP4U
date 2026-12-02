@@ -28,7 +28,7 @@
   let consent = null;
   try { consent = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { consent = null; }
   const queue = [];
-  let loaded = { ga: false, meta: false, tiktok: false };
+  let loaded = { gtag: false, ga: false, gads: false, meta: false, tiktok: false };
 
   window.gp4uTrack = function (action) {
     if (!/^[a-z0-9_]{2,40}$/.test(action)) return;
@@ -42,17 +42,27 @@
 
   function start() {
     if (!consent) return;
-    if (consent.analytics && cfg.ga4 && GA_PAGES.test(path) && !loaded.ga) {
+    const wantGa = !!(consent.analytics && cfg.ga4);
+    const adsId = cfg.gads ? cfg.gads.split('/')[0] : '';
+    const wantAds = !!(consent.marketing && adsId);
+    if ((wantGa || wantAds) && GA_PAGES.test(path) && !loaded.gtag) {
       window.dataLayer = window.dataLayer || [];
       window.gtag = function () { window.dataLayer.push(arguments); };
       // "Advertising measurement" consent lets Google Ads count that a visit from an ad ended in a booking (ad_storage
-      // only). Personalisation and sending user data to Google stay off; events never carry a service, price or name.
-      window.gtag('consent', 'default', { ad_storage: consent.marketing ? 'granted' : 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+      // only). Personalisation and sending user data to Google stay off; events never carry a service, name or email.
+      window.gtag('consent', 'default', { ad_storage: wantAds ? 'granted' : 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: wantGa ? 'granted' : 'denied' });
       window.gtag('js', new Date());
       // the confirmation page address carries a private link: report it as a plain path
-      window.gtag('config', cfg.ga4, { page_location: location.origin + path, page_referrer: '', allow_google_signals: false, allow_ad_personalization_signals: false });
-      addScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(cfg.ga4));
-      loaded.ga = true;
+      if (wantGa) {
+        window.gtag('config', cfg.ga4, { page_location: location.origin + path, page_referrer: '', allow_google_signals: false, allow_ad_personalization_signals: false });
+        loaded.ga = true;
+      }
+      if (wantAds) {
+        window.gtag('config', adsId, { page_location: location.origin + path, page_referrer: '', allow_ad_personalization_signals: false });
+        loaded.gads = true;
+      }
+      addScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(wantGa ? cfg.ga4 : adsId));
+      loaded.gtag = true;
     }
     if (consent.marketing && AD_PAGES.test(path)) {
       if (cfg.meta && !loaded.meta) {
@@ -119,5 +129,20 @@
 
   // Funnel events that don't come from link clicks (no service, price or personal details)
   if (path === '/book.html') window.gp4uTrack('online_booking_start');
-  if (path === '/confirmation.html' && /[?&](session_id|demo)=/.test(location.search)) window.gp4uTrack('online_booking_confirmed');
+  if (path === '/confirmation.html' && /[?&](session_id|demo)=/.test(location.search)) {
+    window.gp4uTrack('online_booking_confirmed');
+    // Google Ads booking conversion (advertising consent only), counted once per paid booking even if the page is
+    // reopened. Only a fixed value is sent — never the service, the private link, or anything about the patient.
+    const m = location.search.match(/[?&]session_id=([^&]+)/);
+    if (loaded.gads && window.gtag && m) {
+      let seen = [];
+      try { seen = JSON.parse(localStorage.getItem('gp4u_conv_v1') || '[]'); } catch (e) { seen = []; }
+      let h = 0; for (let i = 0; i < m[1].length; i++) h = (h * 31 + m[1].charCodeAt(i)) | 0;
+      if (seen.indexOf(h) === -1) {
+        window.gtag('event', 'conversion', { send_to: cfg.gads, value: 35, currency: 'EUR' });
+        seen.push(h);
+        try { localStorage.setItem('gp4u_conv_v1', JSON.stringify(seen.slice(-20))); } catch (e) { /* private mode */ }
+      }
+    }
+  }
 })();
