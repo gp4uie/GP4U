@@ -16,8 +16,8 @@
   const cfg = (window.GP4U_SETTINGS && window.GP4U_SETTINGS.analytics) || {};
   const KEY = 'gp4u_consent_v1';
   const path = location.pathname;
-  const GA_PAGES = /^\/($|online-gp\/|walk-in-gp-newbridge\/|family-gp\/|services\/|fees\/|about\/|faq\/|contact\/|privacy\/|book\/|book\.html$|confirmation\.html$)/;
-  const AD_PAGES = /^\/($|online-gp\/$|walk-in-gp-newbridge\/$|family-gp\/$|services\/$|fees\/$|about\/$|faq\/$|contact\/$|book\/$)/;
+  const GA_PAGES = /^\/($|online-gp\/|walk-in-gp-newbridge\/|family-gp\/|services\/|fees\/|about\/|faq\/|contact\/|privacy\/|book\/|see-a-gp\/|book\.html$|confirmation\.html$)/;
+  const AD_PAGES = /^\/($|online-gp\/$|walk-in-gp-newbridge\/$|family-gp\/$|services\/$|fees\/$|about\/$|faq\/$|contact\/$|book\/$|see-a-gp\/$)/;
   const hasAny = !!(cfg.ga4 || cfg.meta || cfg.tiktok);
   const hasMarketing = !!(cfg.meta || cfg.tiktok);
 
@@ -45,7 +45,9 @@
     if (consent.analytics && cfg.ga4 && GA_PAGES.test(path) && !loaded.ga) {
       window.dataLayer = window.dataLayer || [];
       window.gtag = function () { window.dataLayer.push(arguments); };
-      window.gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+      // "Advertising measurement" consent lets Google Ads count that a visit from an ad ended in a booking (ad_storage
+      // only). Personalisation and sending user data to Google stay off; events never carry a service, price or name.
+      window.gtag('consent', 'default', { ad_storage: consent.marketing ? 'granted' : 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
       window.gtag('js', new Date());
       // the confirmation page address carries a private link: report it as a plain path
       window.gtag('config', cfg.ga4, { page_location: location.origin + path, page_referrer: '', allow_google_signals: false, allow_ad_personalization_signals: false });
