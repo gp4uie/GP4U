@@ -1387,3 +1387,4 @@ details.encounter-card summary { list-style: none; cursor: pointer; }
 .hero3 .next-slot { margin: 20px 0 0; }
 .hero3 .next-slot + .hero2-actions { margin-top: 16px; }
 .phero .next-slot + p { margin-top: 18px !important; }
+.phero .next-slot + .hero2-actions { margin-top: 16px; }
