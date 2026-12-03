@@ -74,6 +74,7 @@
     <p class="eyebrow">Online GP · Ireland</p>
     <h1>See a GP from home, today.</h1>
     <p class="lead">Speak to an Irish-registered GP by video or phone, 7 days a week. No travel, no waiting room — book in a few minutes and see the price before you pay.</p>
+    <p id="next-slot" style="margin-top:18px;font-weight:700;color:#0f5c4f;" hidden></p>
     <p style="margin-top:26px;"><a class="btn btn-primary btn-lg" href="/book.html?service=video">Book a video consultation</a></p>
   </div>
 </section>
@@ -134,5 +135,22 @@
 <script src="/api/site-settings.js"></script>
 <script src="/js/clinic.js?v=dd645959"></script>
 <script src="/js/consent.js?v=d328a27d"></script>
+<script>
+// Show the soonest free video appointment so visitors know they can be seen today (Irish time). Silent on any error.
+(function () {
+  var el = document.getElementById('next-slot');
+  fetch('/api/slots?service=video').then(function (r) { return r.ok ? r.json() : []; }).then(function (d) {
+    var list = Array.isArray(d) ? d : (d && d.slots) || [];
+    var first = list.find(function (s) { return s && s.start && new Date(s.start) > new Date(); });
+    if (!first) return;
+    var t = new Date(first.start), tz = 'Europe/Dublin';
+    var day = function (x) { return x.toLocaleDateString('en-IE', { timeZone: tz }); };
+    var now = new Date(), tom = new Date(now.getTime() + 864e5);
+    var when = day(t) === day(now) ? 'today' : day(t) === day(tom) ? 'tomorrow' : t.toLocaleDateString('en-IE', { timeZone: tz, weekday: 'long' });
+    el.textContent = '● Next available appointment: ' + when + ' at ' + t.toLocaleTimeString('en-IE', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '');
+    el.hidden = false;
+  }).catch(function () {});
+})();
+</script>
 </body>
 </html>
