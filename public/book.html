@@ -57,7 +57,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap">
 <link rel="stylesheet" href="/css/style.css?v=4802ff39">
-<link rel="stylesheet" href="/css/clinic.css?v=25c9d2db">
+<link rel="stylesheet" href="/css/clinic.css?v=fc28e4ee">
 <!-- @/head -->
 </head>
 <body class="clinic-page on-light" data-sticky="off">
@@ -98,12 +98,12 @@
 
 <div class="page-shell" id="bookShell">
   <h1>Book an online GP consultation</h1>
-  <p class="lead-in book-intro" style="font-size:1.05rem;">See a GP by video or phone, from wherever you are. It takes about five minutes: choose a service, tell us what's going on, pick a time and pay securely.</p>
-  <div class="notice book-intro" style="margin-bottom:24px;"><strong>This is an online booking — not an appointment at the clinic.</strong>Would you rather be seen in person? <a href="/walk-in-gp-newbridge/">Visit our walk-in clinic in Newbridge</a> — no appointment required.</div>
+  <p class="lead-in book-intro" style="font-size:1.05rem;">See a GP by video or phone, from wherever you are. It takes about five minutes: choose a service, pick a time, tell us what's going on and pay securely.</p>
+  <div class="notice book-intro" style="margin-bottom:24px;"><strong>This is an online booking — not an appointment at the clinic.</strong><span id="walkInOffer">Would you rather be seen in person? <a href="/walk-in-gp-newbridge/">Visit our walk-in clinic in Newbridge</a> — no appointment required.</span></div>
   <ol class="progress-steps" aria-label="Booking progress">
     <li id="tab1" class="active" aria-current="step">Service</li>
-    <li id="tab2">Your details</li>
     <li id="tab3">Date &amp; time</li>
+    <li id="tab2">Your details</li>
     <li id="tab4">Review &amp; pay</li>
   </ol>
   <p class="progress-now" id="progressNow" aria-live="polite">Step 1 of 4 — Service</p>
@@ -116,7 +116,7 @@
     <div class="bs-price" id="bsPrice" aria-label="Price"></div>
   </div>
 
-  <p style="color:var(--ink-500); font-size:0.85rem; margin-top:-8px;" id="pharmacyNoticeText">
+  <p style="display:none; color:var(--ink-500); font-size:0.85rem; margin-top:-8px;" id="pharmacyNoticeText">
     <strong>How your prescription reaches your pharmacy:</strong> once your GP approves a prescription request, they email it directly to the pharmacy you name below — please make sure the name and location are accurate.
   </p>
 
@@ -188,7 +188,10 @@
           <p class="form-hint" style="font-size:0.85rem;color:var(--ink-500);margin:4px 0 0;">Photos only (JPG, PNG, WebP, GIF or iPhone HEIC), up to 5, each under 8&nbsp;MB.</p>
           <p id="photoError" role="alert" style="color:#c0392b;margin:6px 0 0;"></p>
         </div>
-        <button type="button" class="btn btn-primary" id="step2ContinueBtn" onclick="goToStep3FromForm()">Continue</button>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-primary" id="step2ContinueBtn" onclick="goToStep3FromForm()">Continue</button>
+          <button type="button" class="btn btn-secondary" onclick="stepBackFromDetails()">Back</button>
+        </div>
       </div>
     </form>
 
@@ -207,7 +210,7 @@
   <div id="step3" style="display:none;">
     <p class="slot-intro">Choose a day, then a time. All times are <strong>Irish time</strong>.</p>
     <div id="slotContainer"><p>Loading available times…</p></div>
-    <button class="btn btn-secondary" onclick="goToStep(2)" style="margin-top:16px;">Back</button>
+    <button class="btn btn-secondary" onclick="stepBackFromTime()" style="margin-top:16px;">Back</button>
   </div>
 
   <!-- STEP 4 -->
@@ -296,7 +299,7 @@
 <script src="/js/irish-time.js?v=f54854e8"></script>
 <script src="/js/questionnaires.js?v=d2ce8a6e"></script>
 <script src="/js/pharmacy-search.js?v=fd806d58"></script>
-<script src="/js/book.js?v=b0a53f69"></script>
+<script src="/js/book.js?v=3f79aee9"></script>
 <script src="/api/site-settings.js"></script>
 <script src="/js/clinic.js?v=dd645959"></script>
 <script src="/js/consent.js?v=d328a27d"></script>

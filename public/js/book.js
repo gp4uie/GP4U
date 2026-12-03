@@ -4,6 +4,8 @@ let selectedSlot = null;
 let intakeData = {};
 let selectedRxCategory = null;
 let appliedVoucher = null; // { code, label, priceCents, discountCents, finalCents } as worked out by the server
+let detailsDone = false; // the patient's details have been checked for the service now chosen
+let pharmacyNoticeWanted = true; // the "how your prescription reaches your pharmacy" note (not for sick certs)
 
 // Can't be born in the future — paired with the static min="1900-01-01" on the input itself.
 // form.reportValidity() (see goToStep3FromForm) enforces both natively via the date input's own
@@ -25,6 +27,13 @@ function qs(name) {
 
 const STEP_NAMES = ['Service', 'Your details', 'Date & time', 'Review & pay'];
 
+// Order of the steps on screen. Patients pick their time BEFORE filling in their details (people are far more likely to
+// finish once they have a time), so the panels run step1 → step3 → step2 → step4. Prescription requests have no time to
+// pick, so theirs is step1 → step2 → step4. The panel ids stay as they were.
+function stepOrder() {
+  return selectedService && isRxRequest(selectedService) ? [1, 2, 4] : [1, 3, 2, 4];
+}
+
 // "What am I booking, and what will it cost?" — always visible once a service has been chosen.
 function updateBookingSummary(n) {
   const box = document.getElementById('bookingSummary');
@@ -32,7 +41,10 @@ function updateBookingSummary(n) {
   if (!box) return;
   if (!svc || n < 2) { box.hidden = true; return; }
   document.getElementById('bsName').textContent = 'Online GP — ' + svc.label;
-  document.getElementById('bsMeta').textContent = svc.durationMins + ' minute consultation · by video or phone';
+  const when = selectedSlot && n !== 3
+    ? new Date(selectedSlot.start).toLocaleString('en-IE', { timeZone: 'Europe/Dublin', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' (Irish time) · '
+    : '';
+  document.getElementById('bsMeta').textContent = when + svc.durationMins + ' minute consultation · by video or phone';
   document.getElementById('bsPrice').textContent = '€' + (svc.priceCents / 100).toFixed(svc.priceCents % 100 ? 2 : 0);
   box.hidden = false;
 }
@@ -56,19 +68,27 @@ function goToStep(n) {
   touchedSinceStep = false;
   // The button that was pressed is about to be hidden; let go of it first so the browser has no reason to scroll to it.
   if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === 'function') document.activeElement.blur();
+  const order = stepOrder();
+  const pos = order.indexOf(n); // 0-based place of this step on screen
   for (let i = 1; i <= 4; i++) {
     document.getElementById('step' + i).style.display = i === n ? 'block' : 'none';
     const tab = document.getElementById('tab' + i);
+    const at = order.indexOf(i);
+    tab.hidden = at === -1;
     tab.classList.toggle('active', i === n);
-    tab.classList.toggle('done', i < n);
+    tab.classList.toggle('done', at !== -1 && at < pos);
     if (i === n) tab.setAttribute('aria-current', 'step'); else tab.removeAttribute('aria-current');
   }
+  const tabs = document.querySelector('.progress-steps');
+  if (tabs) tabs.style.gridTemplateColumns = 'repeat(' + order.length + ', 1fr)';
   const now = document.getElementById('progressNow');
-  if (now) now.textContent = 'Step ' + n + ' of 4 — ' + STEP_NAMES[n - 1];
+  if (now) now.textContent = 'Step ' + (pos + 1) + ' of ' + order.length + ' — ' + STEP_NAMES[n - 1];
   updateBookingSummary(n);
-  // From the time step on, drop the intro text so the times are on the first screen without scrolling.
+  const pharmacyNotice = document.getElementById('pharmacyNoticeText');
+  if (pharmacyNotice) pharmacyNotice.style.display = n === 2 && pharmacyNoticeWanted ? 'block' : 'none';
+  // After the first step, drop the intro text so the times / form are on the first screen without scrolling.
   const shell = document.getElementById('bookShell');
-  if (shell) shell.classList.toggle('book-compact', n >= 3);
+  if (shell) shell.classList.toggle('book-compact', pos >= 1);
   scrollToPageTop();
   if (n === 3) loadSlots();
   if (n === 4) renderReview();
@@ -301,6 +321,9 @@ function buildConditionAnswersSummary(key, formData) {
 function chooseService(key) {
   selectedService = key;
   appliedVoucher = null;
+  detailsDone = false;
+  // a time picked for a different service may not suit this one (different length / diary)
+  if (selectedSlot && selectedSlot.service !== key) selectedSlot = null;
   document.getElementById('redFlagPanel').style.display = 'none';
   // Patient details stay hidden until the safety questionnaire clears (see
   // renderConditionQuestionsStep) — services with no questionnaire at all (video, sick cert,
@@ -367,10 +390,11 @@ function chooseService(key) {
   if (isSickCert) {
     pharmacyRow.style.display = 'none';
     pharmacyInput.required = false;
+    pharmacyNoticeWanted = false;
     pharmacyNotice.style.display = 'none';
   } else {
     pharmacyRow.style.display = 'block';
-    pharmacyNotice.style.display = 'block';
+    pharmacyNoticeWanted = true;
     // Every online consultation needs the patient's pharmacy, chosen from the list (or typed, if not listed).
     pharmacyInput.required = true;
     pharmacyLabel.innerHTML = 'Your pharmacy <span style="color:#c0392b;">*</span> <span style="font-weight:400;color:var(--ink-500);">— search and pick it from the list</span>';
@@ -392,7 +416,8 @@ function chooseService(key) {
     ? 'Attach supporting documentation (optional)'
     : 'Attach a photo (optional — e.g. a rash or a letter)';
 
-  goToStep(2);
+  // Appointments: pick a time first. Prescription requests (no appointment): straight to the questions.
+  goToStep(isRxRequest(key) ? 2 : 3);
 }
 
 document.getElementById('intakeForm').addEventListener('submit', (e) => e.preventDefault());
@@ -450,12 +475,16 @@ function goToStep3FromForm() {
     showRedFlagPanel(result);
     return;
   }
+  detailsDone = true;
   // Prescription requests aren't appointments: no time to choose, straight to review.
   if (isRxRequest(selectedService)) { selectedSlot = null; goToStep(4); return; }
-  goToStep(3);
+  // Normally the time is already chosen; if not (e.g. moved over to a video consultation), choose it now.
+  goToStep(selectedSlot ? 4 : 3);
 }
 function isRxRequest(key) { return key === 'repeat_rx' || isRxConditionKey(key); }
-function stepBackFromReview() { goToStep(isRxRequest(selectedService) ? 2 : 3); }
+function stepBackFromReview() { goToStep(2); }
+function stepBackFromDetails() { goToStep(isRxRequest(selectedService) ? 1 : 3); }
+function stepBackFromTime() { renderServiceChoices(); goToStep(1); }
 
 function showRedFlagPanel(result) {
   document.getElementById('patientDetailsFields').style.display = 'none';
@@ -575,8 +604,9 @@ function showSlotDay(i) {
 function pickSlot(el) {
   document.querySelectorAll('.slot-btn').forEach((b) => b.classList.remove('selected'));
   el.classList.add('selected');
-  selectedSlot = { start: el.dataset.start, end: el.dataset.end };
-  goToStep(4);
+  selectedSlot = { start: el.dataset.start, end: el.dataset.end, service: selectedService };
+  // Details already filled in (e.g. came back to change the time) → straight back to the review.
+  goToStep(detailsDone ? 4 : 2);
 }
 
 const bookEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -660,6 +690,20 @@ async function submitBooking() {
       }),
     });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 409 && selectedSlot) {
+      // Someone else took that time while the details were being filled in: back to the times (details are kept).
+      selectedSlot = null;
+      payBtn.disabled = false;
+      goToStep(3);
+      const c = document.getElementById('slotContainer');
+      const note = document.createElement('div');
+      note.className = 'notice';
+      note.setAttribute('role', 'alert');
+      note.innerHTML = '<strong>Sorry — that time was just taken.</strong>Please choose another time. Your details are saved.';
+      c.parentNode.insertBefore(note, c);
+      setTimeout(() => note.remove(), 15000);
+      return;
+    }
     if (!res.ok) {
       // e.g. the voucher was switched off or used up since it was applied — show the price without it.
       if (appliedVoucher && /voucher/i.test(data.error || '')) { appliedVoucher = null; renderTotal(); }
@@ -754,3 +798,11 @@ function bookingCampaignTags() {
   });
   return out;
 }
+
+// Visitors who came from an advert or a social post are here for online care: don't point them away to the walk-in clinic.
+(function () {
+  const q = new URLSearchParams(location.search);
+  const fromAd = ['utm_source', 'gclid', 'fbclid'].some((k) => q.get(k));
+  const offer = document.getElementById('walkInOffer');
+  if (fromAd && offer) offer.hidden = true;
+})();

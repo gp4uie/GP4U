@@ -592,6 +592,7 @@ body.clinic-page { line-height: var(--lh-body); }
 .progress-steps li.done::before { background: var(--teal); border-color: var(--teal); color: #fff; content: "✓"; }
 .progress-steps li.done::after { background: var(--teal); }
 .progress-steps li.active { color: var(--navy); }
+.progress-steps li[hidden] { display: none; }
 .progress-steps li.active::before { background: var(--teal-deep); border-color: var(--teal-deep); color: #fff; }
 .progress-now { text-align: center; color: var(--muted); font-size: 0.95rem; margin: 0 0 22px; }
 .booking-summary { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fff; border: 1px solid var(--line-warm); border-left: 5px solid var(--teal); border-radius: var(--r-md); padding: 16px 20px; margin: 0 0 24px; }
@@ -1171,11 +1172,11 @@ details.encounter-card summary { list-style: none; cursor: pointer; }
 .setup-test { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-warm); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 
 /* Booking: from the "Date & time" step on, the intro copy is hidden so the available times sit on the first screen. */
-.book-compact .book-intro, .book-compact #pharmacyNoticeText { display: none !important; }
+.book-compact .book-intro { display: none !important; }
 .clinic-page .book-compact h1 { font-size: 1.45rem; margin: 0 0 8px; }
 .clinic-page .page-shell.book-compact { padding-top: 22px; }
 .book-compact .booking-summary { padding: 8px 14px; margin-bottom: 10px; }
-.book-compact .booking-summary .bs-meta { display: none; }
+.book-compact .booking-summary .bs-meta { font-size: 0.8rem; }
 .book-compact .booking-summary .bs-price { font-size: 1.2rem; }
 .book-compact .progress-steps { margin-bottom: 4px; }
 .book-compact .progress-now { margin: 4px 0 8px; }
@@ -1374,3 +1375,15 @@ details.encounter-card summary { list-style: none; cursor: pointer; }
 /* Walk-in steps sit beside a photo on wide screens: stack them as compact rows instead of three narrow columns */
 .how-main .timeline { grid-template-columns: 1fr; gap: 10px; }
 .how-main .timeline li { padding: 12px 16px; }
+
+/* ---------- "Next available appointment: today at 4:15pm" (public/js/next-slot.js) ---------- */
+.next-slot { margin: 18px 0 0; }
+.next-slot[hidden] { display: none; }
+.next-slot a { display: inline-flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #b9dccf; color: #0d5a4c; border-radius: 999px; padding: 8px 16px 8px 12px; font-weight: 700; font-size: .95rem; text-decoration: none; box-shadow: 0 10px 24px -18px rgba(13, 90, 76, .6); }
+.next-slot a:hover, .next-slot a:focus-visible { background: #effaf5; text-decoration: none; }
+.next-slot-dot { width: 10px; height: 10px; border-radius: 50%; background: #1fa36b; flex: none; box-shadow: 0 0 0 0 rgba(31, 163, 107, .55); animation: nextSlotPulse 2s infinite; }
+@keyframes nextSlotPulse { 0% { box-shadow: 0 0 0 0 rgba(31, 163, 107, .55); } 70% { box-shadow: 0 0 0 8px rgba(31, 163, 107, 0); } 100% { box-shadow: 0 0 0 0 rgba(31, 163, 107, 0); } }
+@media (prefers-reduced-motion: reduce) { .next-slot-dot { animation: none; } }
+.hero3 .next-slot { margin: 20px 0 0; }
+.hero3 .next-slot + .hero2-actions { margin-top: 16px; }
+.phero .next-slot + p { margin-top: 18px !important; }
