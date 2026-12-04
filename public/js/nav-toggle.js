@@ -80,6 +80,9 @@
     const v = (q.get(k) || '').toLowerCase().slice(0, 60);
     if (/^[a-z0-9_.-]+$/.test(v)) keep.set(k, v);
   });
+  // Arrived from a Google advert or a Facebook/Instagram link without utm tags: pass on just the source.
+  if (!keep.get('utm_source') && q.get('gclid')) { keep.set('utm_source', 'google'); keep.set('utm_medium', 'cpc'); }
+  else if (!keep.get('utm_source') && q.get('fbclid')) { keep.set('utm_source', 'facebook'); keep.set('utm_medium', 'social'); }
   if (![...keep.keys()].length) return;
   const tagLink = (a) => {
     const href = a.getAttribute('href') || '';

@@ -175,7 +175,7 @@ router.post('/bookings', formLimiter.limit('booking', 30), async (req, res) => {
     if (pharmacyRequired && !pharmacy && !(req.body.pharmacyNotListed && pharmacyName.length >= 5)) {
       return res.status(400).json({ error: 'Please pick your pharmacy from the list (or tick "My pharmacy isn\'t in the list" and type its name and town).' });
     }
-    const addressRequired = serviceType === 'sick_cert';
+    const addressRequired = true; // every online booking needs a home address (practice decision, 4 Dec 2026)
     const rxRequest = isRxService(serviceType);
     if (
       !patientName || !patientPhone || !patientEmail || !reason || !patientDob || (!rxRequest && (!slotStart || !slotEnd))
@@ -236,6 +236,8 @@ router.post('/bookings', formLimiter.limit('booking', 30), async (req, res) => {
     if (tag(camp.source)) {
       await db.run('UPDATE bookings SET utm_source = ?, utm_medium = ?, utm_campaign = ?, utm_content = ? WHERE id = ?', [tag(camp.source), tag(camp.medium), tag(camp.campaign), tag(camp.content), id]);
     }
+    const heard = require('../heardAbout').clean(req.body.heardAbout);
+    if (heard) await db.run('UPDATE bookings SET heard_about = ? WHERE id = ?', [heard, id]);
 
     // The patient's regular GP (optional): picked from the GP directory, or typed (kept for the team to check), and
     // whether they want a summary of this consultation sent to that GP. Never stops the booking.

@@ -339,13 +339,22 @@ router.get('/analytics', requireAdmin, async (req, res) => {
     GROUP BY service_type ORDER BY n DESC
   `);
 
-  // Where paid bookings came from (advert/post tags), last 90 days — aggregate counts only.
+  // Where confirmed online bookings came from (advert/post tags), last 90 days — aggregate counts only.
+  // Includes free (voucher) bookings: they are still patients an advert may have brought in.
   const bookingSources = await db.all(`
     SELECT COALESCE(utm_source, '') AS source, COALESCE(utm_medium, '') AS medium, COALESCE(utm_campaign, '') AS campaign,
       COUNT(*) AS n, COALESCE(SUM(amount_cents - COALESCE(refund_cents, 0)), 0) AS cents
     FROM bookings WHERE status IN ('paid', 'completed') AND service_type <> 'walk_in' AND created_at >= DATE_SUB(NOW(), INTERVAL 90 DAY)
     GROUP BY source, medium, campaign ORDER BY n DESC LIMIT 50
   `);
+  // The patients' own answers to "How did you hear about GP4U?", last 90 days.
+  const heardAboutRows = await db.all(`
+    SELECT COALESCE(heard_about, '') AS heard, COUNT(*) AS n, COALESCE(SUM(amount_cents - COALESCE(refund_cents, 0)), 0) AS cents
+    FROM bookings WHERE status IN ('paid', 'completed') AND service_type <> 'walk_in' AND created_at >= DATE_SUB(NOW(), INTERVAL 90 DAY)
+    GROUP BY heard ORDER BY n DESC
+  `);
+  const HEARD = require('../heardAbout');
+  const heardAbout = heardAboutRows.map((r) => ({ label: HEARD.label(r.heard), n: r.n, cents: r.cents }));
 
   // New vs returning this month: "new" = their very first ever booking falls in the current
   // month; "returning" = they booked before this month and booked again this month.
@@ -383,6 +392,7 @@ router.get('/analytics', requireAdmin, async (req, res) => {
     perDoctor,
     serviceBreakdown,
     bookingSources,
+    heardAbout,
     newVsReturning: { newThisMonth, returningThisMonth },
     totalPatients: totalPatients.n,
     totalCompleted: totalCompleted.n,

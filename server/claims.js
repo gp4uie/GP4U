@@ -67,6 +67,7 @@ async function notifyDoctorsOfBooking(booking, serviceLabel) {
           <p>Hi ${esc(d.name)},</p>
           <p>${rx ? 'A new prescription request needs a doctor to review it (issue it, or decline and message the patient):' : `A new online booking needs a doctor${scheduled ? ' (you are scheduled at this time)' : ''}:`}</p>
           <p><strong>${esc(booking.patient_name)}</strong> — ${esc(serviceLabel)}<br>${rx ? 'Sent ' : ''}${esc(whenText(booking.slot_start))}</p>
+          <p style="color:#555;font-size:13px;">Heard about GP4U from: <strong>${esc(require('./heardAbout').label(booking.heard_about))}</strong>${booking.utm_source ? ` · Arrived from: ${esc(booking.utm_source)}${booking.utm_medium ? ' (' + esc(booking.utm_medium) + ')' : ''}` : ''}</p>
           <p><a href="${link}" style="display:inline-block;background:#0a4d4d;color:#ffffff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold;">Claim this case</a></p>
           <p style="color:#555;font-size:13px;">The first doctor to claim it takes the case, and the link then stops working for everyone else. You will be asked to sign in first. Link: ${link}</p>
         `,

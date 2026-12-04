@@ -324,6 +324,8 @@ async function initSchema() {
   await ensureColumn('bookings', 'utm_medium', 'VARCHAR(60) NULL');
   await ensureColumn('bookings', 'utm_campaign', 'VARCHAR(60) NULL');
   await ensureColumn('bookings', 'utm_content', 'VARCHAR(60) NULL');
+  // The patient's answer to "How did you hear about us?" (server/heardAbout.js).
+  await ensureColumn('bookings', 'heard_about', 'VARCHAR(30) NULL');
   // Manual refunds (button after declining a prescription request) — see server/refunds.js.
   await ensureColumn('bookings', 'refunded_at', 'DATETIME NULL');
   await ensureColumn('bookings', 'refund_cents', 'INT NULL');

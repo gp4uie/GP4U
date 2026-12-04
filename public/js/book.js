@@ -369,15 +369,9 @@ function chooseService(key) {
     reasonInput.placeholder = 'Please describe your symptoms or the reason for this consultation';
   }
 
-  // Home address: only guaranteed needed for a sick cert (which always needs one printed on it).
-  // Left optional everywhere else — a referral letter can also need it, but that's decided by
-  // the GP mid-consultation, not known at booking time, so it can't be enforced up front.
-  const addressInput = document.getElementById('addressInput');
-  const addressLabel = document.getElementById('addressLabel');
-  addressInput.required = isSickCert;
-  addressLabel.innerHTML = isSickCert
-    ? 'Home address <span style="color:#c0392b;">*</span>'
-    : 'Home address';
+  // Home address: required for every booking (practice decision, 4 Dec 2026) — needed for sick certs,
+  // referral letters and patient identification. The server checks it too.
+  document.getElementById('addressInput').required = true;
 
   // Pharmacy details: only guaranteed relevant when the booking is specifically for a
   // prescription. Required for those, optional (not hidden — a GP consultation can still end
@@ -399,11 +393,6 @@ function chooseService(key) {
     pharmacyInput.required = true;
     pharmacyLabel.innerHTML = 'Your pharmacy <span style="color:#c0392b;">*</span> <span style="font-weight:400;color:var(--ink-500);">— search and pick it from the list</span>';
   }
-
-  document.getElementById('symptomsDurationRow').style.display = isRxService ? 'none' : 'block';
-  document.getElementById('symptomsDurationLabel').textContent = isSickCert
-    ? 'When did this start?'
-    : 'How long have you had these symptoms?';
 
   // Allergies/current medications aren't relevant to a sick cert request (no medication
   // involved) — keep the form focused rather than asking irrelevant questions.
@@ -796,6 +785,10 @@ function bookingCampaignTags() {
     const v = (q.get(k) || '').toLowerCase().slice(0, 60);
     if (/^[a-z0-9_.-]+$/.test(v)) out[k.slice(4)] = v;
   });
+  // No utm tags, but the visit came through a Google advert (gclid) or a Facebook/Instagram link (fbclid): record the
+  // source only — the click ID itself is never sent or stored.
+  if (!out.source && q.get('gclid')) { out.source = 'google'; out.medium = 'cpc'; }
+  else if (!out.source && q.get('fbclid')) { out.source = 'facebook'; out.medium = 'social'; }
   return out;
 }
 
